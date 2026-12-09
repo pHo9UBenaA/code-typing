@@ -1,6 +1,13 @@
 node_modules/
 dist/
 coverage/
+*.lcov
+test-results/
+playwright-report/
+*.tsbuildinfo
+.pnpm-store/
+.mutator/
+.tools/
 
 *.log
 .DS_Store

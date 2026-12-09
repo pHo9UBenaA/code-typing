@@ -1,2 +1,28 @@
+packages:
+  - .
+
 allowBuilds:
   esbuild: true
+
+blockExoticSubdeps: true
+
+catalog:
+  '@hono/cli': 1.0.0-rc.9
+  '@mizchi/mutator': 0.5.5
+  fast-check: 4.11.0
+  oxfmt: 0.81.0
+  oxlint: 1.96.0
+  vitest: 5.1.2
+
+catalogMode: strict
+cleanupUnusedCatalogs: true
+engineStrict: true
+frozenLockfile: true
+minimumReleaseAge: 10080
+optional: true
+pmOnFail: error
+resolutionMode: time-based
+savePrefix: ''
+strictDepBuilds: true
+strictPeerDependencies: true
+trustPolicy: no-downgrade
