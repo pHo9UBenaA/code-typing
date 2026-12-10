@@ -2,7 +2,7 @@
 
 ## First milestone: finish a lesson with a local file
 
-Select one source file, practice without signing in, and view the completed lesson in this browser's history. This milestone does not require folder selection, GitHub import, or Google Drive. All features are free. Local practice has no user-configurable preferences.
+Select one source file, practice without signing in, and view the completed lesson in this browser's history. This milestone does not require folder selection, GitHub import, or Google Drive. All features are free. Appearance follows the system color scheme by default; learners can switch to light or dark for the current page. Use `?hl=ja` for Japanese or `?hl=en` for English. Regional variants such as `ja-JP` use their base language; a missing, invalid, or unsupported language defaults to English. The URL changes only the interface language, not the typing target or saved history.
 
 ### Splitting a file and continuing practice
 

@@ -44,4 +44,5 @@ jobs:
         run: pnpm run check:secrets history "$BASE_SHA" "$HEAD_SHA"
       - run: pnpm run ci
       - run: pnpm test
+      - run: pnpm build
       - run: pnpm run check:dependencies

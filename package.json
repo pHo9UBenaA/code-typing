@@ -6,8 +6,9 @@
   "keywords": [],
   "license": "ISC",
   "author": "",
-  "main": "index.js",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
     "check": "bash scripts/check-quality.sh --fix",
     "check:actions": "bash scripts/lint-actions.sh",
     "check:dependencies": "bash scripts/check-dependencies/run.sh",
@@ -19,15 +20,18 @@
     "hook:pre-push": "pnpm run hook:check tracked",
     "lint": "bash scripts/check-quality.sh --fix --lint-only",
     "setup:betterleaks": "bash scripts/install-betterleaks.sh",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "test:mutation": "mutator --runner vitest --include scripts/check-dependencies/osv.mts --include 'src/**/*.{ts,tsx,js,jsx,mts,mjs}'"
   },
   "devDependencies": {
-    "@hono/cli": "catalog:",
     "@mizchi/mutator": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "fake-indexeddb": "catalog:",
     "fast-check": "catalog:",
+    "happy-dom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   },
   "engines": {

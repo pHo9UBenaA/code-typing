@@ -1,0 +1,53 @@
+import { expect, it } from 'vitest';
+import fc from 'fast-check';
+import { splitSource, checkpointKey } from '../../src/practice/source.js';
+
+it('groups whole lines and retains the final LF', () => {
+  for (const [count, expected] of [
+    [20, 1],
+    [21, 2],
+    [10000, 500],
+  ]) {
+    expect(splitSource('x\n'.repeat(count))).toHaveLength(expected);
+  }
+  expect(splitSource('x'.repeat(998) + '\ny\n').map((x) => x.target.length)).toEqual([999, 2]);
+});
+
+it('fills the character limit without emitting an empty line or segment', () => {
+  expect(splitSource('')).toEqual([]);
+  const text = 'a\n' + 'z'.repeat(998);
+  expect(splitSource(text).map((segment) => segment.target)).toEqual([text]);
+  expect(splitSource('x'.repeat(1000))[0].lines).toHaveLength(1);
+});
+
+it('counts non-BMP characters once and skips only original indentation', () => {
+  const [first, second] = splitSource(' '.repeat(999) + '🐈 x\n');
+  expect(first.target).toBe('🐈');
+  expect(second.target).toBe(' x\n');
+  expect(second.lines[0].number).toBe(1);
+  expect(splitSource(' '.repeat(1001)).every((x) => !x.target)).toBe(true);
+});
+
+it('partitions arbitrary source without losing display or target characters', () => {
+  const chunk = fc.constantFrom('  ', '\t', '\n', '🐈', 'x', 'z'.repeat(999));
+  fc.assert(
+    fc.property(fc.array(chunk, { maxLength: 60 }), (chunks) => {
+      const text = chunks.join('');
+      const parts = splitSource(text);
+      expect(parts.flatMap((p) => p.lines.map((l) => l.indent + l.body)).join('')).toBe(text);
+      expect(parts.map((p) => p.target).join('')).toBe(text.replace(/^[ \t]+/gm, ''));
+      for (const part of parts) {
+        expect(part.lines.length).toBeLessThanOrEqual(20);
+        expect([...part.lines.map((l) => l.indent + l.body).join('')].length).toBeLessThanOrEqual(
+          1000
+        );
+      }
+    })
+  );
+});
+
+it('uses a versioned content key independent of the filename', async () => {
+  expect(await checkpointKey('abc')).toBe(
+    'v1:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  );
+});

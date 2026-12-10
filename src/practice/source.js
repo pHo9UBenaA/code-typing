@@ -1,0 +1,54 @@
+const maxLines = 20;
+const maxPoints = 1000;
+
+export class SourceError extends Error {}
+
+export function decodeSource(bytes) {
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new SourceError('This file is not valid UTF-8.');
+  }
+  if (!text) throw new SourceError('This file is empty.');
+  const normalized = text.replace(/\r\n?/g, '\n');
+  if (/[^\P{Cc}\n\t]/u.test(normalized))
+    throw new SourceError('This file contains unsupported control characters.');
+  return normalized;
+}
+
+export function splitSource(text) {
+  const segments = [];
+  let lines = [];
+  let points = 0;
+  let lineNumber = 0;
+  function flush() {
+    if (!lines.length) return;
+    segments.push({ lines, target: lines.map((line) => line.body).join('') });
+    lines = [];
+    points = 0;
+  }
+  for (const [line] of text.matchAll(/[^\n]*\n|[^\n]+$/g)) {
+    lineNumber++;
+    const chars = [...line];
+    const indentLength = line.match(/^[ \t]*/)[0].length;
+    for (let start = 0; start < chars.length; start += maxPoints) {
+      const chunk = chars.slice(start, start + maxPoints);
+      if (lines.length === maxLines || points + chunk.length > maxPoints) flush();
+      const indentEnd = Math.max(0, indentLength - start);
+      lines.push({
+        number: lineNumber,
+        indent: chunk.slice(0, indentEnd).join(''),
+        body: chunk.slice(indentEnd).join(''),
+      });
+      points += chunk.length;
+    }
+  }
+  flush();
+  return segments;
+}
+
+export async function checkpointKey(text) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return `v1:${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+}

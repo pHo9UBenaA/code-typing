@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 import fc from 'fast-check';
 import { afterEach, expect, it } from 'vitest';
 
-const projectRoot = resolve(import.meta.dirname, '..');
+const projectRoot = resolve(import.meta.dirname, '../..');
 const temporaryDirectories: string[] = [];
 
 const fixture = () => {

@@ -7,11 +7,14 @@ allowBuilds:
 blockExoticSubdeps: true
 
 catalog:
-  '@hono/cli': 1.0.0-rc.9
   '@mizchi/mutator': 0.5.5
+  '@vitest/coverage-v8': 5.1.2
+  fake-indexeddb: 6.2.8
   fast-check: 4.11.0
+  happy-dom: 21.0.4
   oxfmt: 0.81.0
   oxlint: 1.96.0
+  vite: 8.4.0
   vitest: 5.1.2
 
 catalogMode: strict
