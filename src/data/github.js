@@ -34,6 +34,18 @@ function parseLink(input) {
   return { root, api, kind, sha: sha.toLowerCase(), path };
 }
 
+export function isPinnedGitHubFile(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    const { root, kind, sha, path } = parseLink(value);
+    return (
+      kind === 'blob' && value === `${root}/blob/${sha}/${path.map(encodeURIComponent).join('/')}`
+    );
+  } catch {
+    return false;
+  }
+}
+
 function validName(name) {
   return (
     typeof name === 'string' &&
