@@ -1,0 +1,174 @@
+import { decodeSource, maxSourceBytes, SourceError } from '../practice/source.js';
+
+const fullSha = /^[a-f\d]{40}$/i;
+const invalidLink = 'Enter a public GitHub repository URL or a full commit permalink.';
+const invalidTree = 'GitHub did not return a complete, verifiable tree.';
+const notRegular = 'This path is not a verified regular file or directory.';
+const mismatch = 'The response does not match the pinned file.';
+
+function parseLink(input) {
+  const match =
+    /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)(?:\/([^?#]*))?(?:#L\d+(?:-L\d+)?)?$/i.exec(
+      input.trim()
+    );
+  if (!match) throw new SourceError(invalidLink);
+  const [, owner, repo, rest = ''] = match;
+  if ([owner, repo].some((name) => /^\.{1,2}$/.test(name))) throw new SourceError(invalidLink);
+  const root = `https://github.com/${owner}/${repo}`;
+  const api = `https://api.github.com/repos/${owner}/${repo}`;
+  if (!rest) return { root, api, kind: 'tree', path: [] };
+  const [kind, sha, ...encoded] = rest.replace(/\/$/, '').split('/');
+  if (
+    !['tree', 'blob'].includes(kind) ||
+    !fullSha.test(sha) ||
+    (kind === 'blob' && !encoded.length)
+  )
+    throw new SourceError(invalidLink);
+  let path;
+  try {
+    path = encoded.map(decodeURIComponent);
+  } catch {
+    throw new SourceError(invalidLink);
+  }
+  if (!path.every(validName)) throw new SourceError(invalidLink);
+  return { root, api, kind, sha: sha.toLowerCase(), path };
+}
+
+function validName(name) {
+  return (
+    typeof name === 'string' &&
+    name.length > 0 &&
+    !/[/\\\p{Cc}]/u.test(name) &&
+    name !== '.' &&
+    name !== '..'
+  );
+}
+
+function entryKind(entry) {
+  if (!validName(entry.path) || !fullSha.test(entry.sha)) return null;
+  if (entry.type === 'tree' && entry.mode === '040000') return 'tree';
+  if (
+    entry.type === 'blob' &&
+    ['100644', '100755'].includes(entry.mode) &&
+    Number.isSafeInteger(entry.size) &&
+    entry.size >= 0
+  )
+    return 'blob';
+  return null;
+}
+
+async function verifiedText(response, entry) {
+  const reader = response.body.getReader();
+  const bytes = new Uint8Array(entry.size);
+  let offset = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (offset + value.length > bytes.length) {
+      await reader.cancel();
+      throw new SourceError(mismatch);
+    }
+    bytes.set(value, offset);
+    offset += value.length;
+  }
+  if (offset !== bytes.length) throw new SourceError(mismatch);
+  const gitBlob = new Blob([`blob ${entry.size}\0`, bytes]);
+  const digest = await crypto.subtle.digest('SHA-1', await gitBlob.arrayBuffer());
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
+    ''
+  );
+  if (hex !== entry.sha) throw new SourceError(mismatch);
+  const text = decodeSource(bytes);
+  if (/^version https:\/\/git-lfs\.github\.com\/spec\/v1(?:\n|$)/.test(text))
+    throw new SourceError('Git LFS pointers cannot be used for practice.');
+  return text;
+}
+
+async function isRateLimited(response) {
+  if (response.status === 429) return true;
+  if (response.status !== 403) return false;
+  if (response.headers.has('retry-after') || response.headers.get('x-ratelimit-remaining') === '0')
+    return true;
+  // A secondary limit need not exhaust the primary quota or include Retry-After.
+  return /rate limit/i.test(await response.text());
+}
+
+export class RateLimitError extends SourceError {
+  constructor(retryAt) {
+    super('GitHub rate limit reached. Try again after {time}.');
+    this.retryAt = retryAt;
+  }
+}
+
+export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
+  let retryAt = 0;
+  async function request(url, accept = 'application/vnd.github+json') {
+    if (retryAt > now()) throw new RateLimitError(retryAt);
+    const response = await fetchResource(url, {
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+      headers: { Accept: accept },
+    });
+    if (await isRateLimited(response)) {
+      const delay = Number(response.headers.get('retry-after')) || 60;
+      const reset =
+        response.headers.get('x-ratelimit-remaining') === '0'
+          ? Number(response.headers.get('x-ratelimit-reset')) * 1000
+          : 0;
+      retryAt = Math.max(now() + delay * 1000, reset);
+      throw new RateLimitError(retryAt);
+    }
+    if (!response.ok) throw new SourceError('This public GitHub resource is unavailable.');
+    return response;
+  }
+  const json = async (url) => (await request(url)).json();
+  return async function open(input) {
+    const link = parseLink(input);
+    // Without a ref, GitHub lists commits on the actual default branch (not necessarily main).
+    const commit = link.sha
+      ? await json(`${link.api}/git/commits/${link.sha}`)
+      : (await json(`${link.api}/commits?per_page=1`))[0];
+    const sha = commit?.sha;
+    let tree = link.sha ? commit?.tree?.sha : commit?.commit?.tree?.sha;
+    if (!fullSha.test(sha) || !fullSha.test(tree) || (link.sha && sha !== link.sha))
+      throw new SourceError('GitHub could not verify the requested commit.');
+    const encoded = link.path.map(encodeURIComponent).join('/');
+    const pinned = `${link.root}/${link.kind}/${sha}${encoded ? '/' + encoded : ''}`;
+    for (let depth = 0; depth <= link.path.length; depth++) {
+      const listing = await json(`${link.api}/git/trees/${tree}`);
+      if (listing.sha !== tree || listing.truncated !== false || !Array.isArray(listing.tree))
+        throw new SourceError(invalidTree);
+      if (depth === link.path.length) {
+        const entries = listing.tree.filter(entryKind).map((entry) => {
+          const kind = entryKind(entry);
+          const path = [...link.path, entry.path].map(encodeURIComponent).join('/');
+          return {
+            name: entry.path + (kind === 'tree' ? '/' : ''),
+            url: `${link.root}/${kind}/${sha}/${path}`,
+          };
+        });
+        return { type: 'directory', permalink: pinned, entries };
+      }
+      const entry = listing.tree.find((row) => row.path === link.path[depth]);
+      const wantFile = depth === link.path.length - 1 && link.kind === 'blob';
+      if (!entry || entryKind(entry) !== (wantFile ? 'blob' : 'tree'))
+        throw new SourceError(notRegular);
+      if (wantFile) {
+        if (entry.size > maxSourceBytes) throw new SourceError('Choose a file of 1 MiB or less.');
+        const raw = await request(
+          `${link.api}/contents/${encoded}?ref=${sha}`,
+          'application/vnd.github.raw+json'
+        );
+        return {
+          type: 'file',
+          name: entry.path,
+          text: await verifiedText(raw, entry),
+          permalink: pinned,
+        };
+      }
+      tree = entry.sha;
+    }
+  };
+}

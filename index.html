@@ -30,6 +30,29 @@
           ><span data-i18n="Choose file"></span
           ><input id="source" type="file" aria-describedby="file-hint"
         /></label>
+        <fieldset id="github-controls">
+          <legend data-i18n="Public GitHub source"></legend>
+          <p
+            data-i18n="Your browser contacts GitHub directly. Only the selected file is downloaded."
+          ></p>
+          <form id="github-form">
+            <label for="github-url" data-i18n="Repository URL or commit permalink"></label>
+            <input
+              type="url"
+              id="github-url"
+              required
+              placeholder="https://github.com/owner/repo"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button data-i18n="Open GitHub URL"></button>
+          </form>
+          <div id="github-directory" hidden>
+            <label for="github-entries" data-i18n="Files and directories"></label>
+            <select id="github-entries"></select
+            ><button id="github-select" data-i18n="Open selection"></button>
+          </div>
+        </fieldset>
         <p id="notice" role="status"></p>
       </section>
       <section id="workspace" hidden data-i18n-label="Practice workspace">

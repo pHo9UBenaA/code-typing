@@ -1,3 +1,4 @@
+export const maxSourceBytes = 1024 * 1024;
 const maxLines = 20;
 const maxPoints = 1000;
 

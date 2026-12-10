@@ -1,6 +1,7 @@
 import { checkpointKey, SourceError, splitSource } from '../practice/source.js';
 import { editLesson, newLesson } from '../practice/lesson.js';
 import { fileProgress, historyTotals } from '../practice/progress.js';
+import { createGitHubImporter, RateLimitError } from '../data/github.js';
 import { readSource } from '../data/local-file.js';
 import { languageFromQuery, translator } from '../i18n/locale.js';
 import { describe, localizePage, segmentOptions } from './view.js';
@@ -16,7 +17,9 @@ export function mountPractice(document, search) {
   const selector = el('segment');
   const field = el('entry');
   let segments = [];
+  const openGitHub = createGitHubImporter();
   let fileKey;
+  let permalink;
   let records = [];
   let lesson;
   let highlight;
@@ -42,6 +45,12 @@ export function mountPractice(document, search) {
     for (const row of list) {
       const item = document.createElement('li');
       item.textContent = `${new Date(row.date).toLocaleString(language)} — ${describe(row, t)}`;
+      if (row.permalink) {
+        const reopen = document.createElement('button');
+        reopen.textContent = row.permalink;
+        reopen.onclick = () => importGitHub(row.permalink);
+        item.append(' ', reopen);
+      }
       entries.append(item);
     }
     el('history').replaceChildren(entries);
@@ -75,32 +84,68 @@ export function mountPractice(document, search) {
     el('practice').hidden = el('outcome').hidden = true;
   }
 
-  picker.onchange = async () => {
-    const file = picker.files[0];
-    if (!file) return;
+  async function prepareLesson(text, name, url) {
+    segments = splitSource(text).filter((segment) => segment.target);
+    if (!segments.length) throw new SourceError('This file has nothing to type.');
+    fileKey = await checkpointKey(text);
+    permalink = url;
+    el('filename').textContent = name;
+    selector.replaceChildren(segmentOptions(document, segments, t));
+    await refreshHistory();
+    el('workspace').hidden = false;
+  }
+
+  async function selectSource(load) {
+    if (picker.disabled) return;
     stop();
-    picker.disabled = true;
+    picker.disabled = el('github-controls').disabled = true;
     picker.value = '';
-    el('workspace').hidden = true;
-    segments = [];
+    el('workspace').hidden = el('github-directory').hidden = true;
     el('notice').textContent = '';
     try {
-      const text = await readSource(file);
-      segments = splitSource(text).filter((segment) => segment.target);
-      if (!segments.length) throw new SourceError('This file has nothing to type.');
-      fileKey = await checkpointKey(text);
-      el('filename').textContent = file.name;
-      selector.replaceChildren(segmentOptions(document, segments, t));
-      await refreshHistory();
-      el('workspace').hidden = false;
+      await load();
     } catch (error) {
-      el('notice').textContent = t(
-        error instanceof SourceError ? error.message : 'Could not open this file.'
-      );
+      const message = error instanceof SourceError ? error.message : 'Could not open this file.';
+      const values =
+        error instanceof RateLimitError
+          ? { time: new Date(error.retryAt).toLocaleString(language) }
+          : {};
+      el('notice').textContent = t(message, values);
     } finally {
-      picker.disabled = false;
+      picker.disabled = el('github-controls').disabled = false;
     }
+  }
+
+  picker.onchange = () => {
+    const file = picker.files[0];
+    if (file) return selectSource(async () => prepareLesson(await readSource(file), file.name));
   };
+
+  function importGitHub(url) {
+    return selectSource(async () => {
+      el('notice').textContent = t('Loading from GitHub…');
+      const source = await openGitHub(url);
+      el('github-url').value = source.permalink;
+      el('notice').textContent = '';
+      if (source.type === 'file') return prepareLesson(source.text, source.name, source.permalink);
+      const options = document.createDocumentFragment();
+      for (const entry of source.entries) {
+        const option = document.createElement('option');
+        option.textContent = entry.name;
+        option.value = entry.url;
+        options.append(option);
+      }
+      el('github-entries').replaceChildren(options);
+      el('github-directory').hidden = !source.entries.length;
+      if (!source.entries.length)
+        el('notice').textContent = t('No selectable entries in this directory.');
+    });
+  }
+  el('github-form').onsubmit = (event) => {
+    event.preventDefault();
+    return importGitHub(el('github-url').value);
+  };
+  el('github-select').onclick = () => importGitHub(el('github-entries').value);
 
   function start(index) {
     stop();
@@ -145,6 +190,7 @@ export function mountPractice(document, search) {
       id: crypto.randomUUID(),
       date: Date.now(),
       fileKey,
+      ...(permalink ? { permalink } : {}),
       segment: index,
       elapsed: now - started,
       inputs,
