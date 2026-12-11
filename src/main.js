@@ -1,3 +1,3 @@
-import { mountPractice } from './ui/app.js';
+import { mountHome } from './ui/home.js';
 
-void mountPractice(document, window.location.search);
+void mountHome(document, window.location.search);

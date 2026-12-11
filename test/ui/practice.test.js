@@ -5,7 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { mountPractice } from '../../src/ui/app.js';
 import { loadHistory } from '../../src/data/indexeddb-history.js';
 
-const html = readFileSync('index.html', 'utf8');
+const html = readFileSync('lesson.html', 'utf8');
 const el = (id) => document.getElementById(id);
 
 beforeEach(async () => {
@@ -32,6 +32,10 @@ it('starts in system appearance and can switch either way without losing the les
   await selectFile('   <img>\tx', '<b>file</b>');
   expect(el('workspace').hidden, el('notice').textContent).toBe(false);
   el('start').click();
+  expect(document.activeElement).toBe(el('entry'));
+  expect(el('source-setup').hidden).toBe(true);
+  expect(el('segment-setup').hidden).toBe(true);
+  expect(el('active-segment').textContent).toBe('1/1 · lines 1–1');
   expect(el('filename').children.length).toBe(0);
   expect(el('code').querySelector('img')).toBeNull();
   expect(el('code').textContent).toBe('   <img>\tx');
@@ -86,7 +90,7 @@ it('restores the accepted text after a non-cancelable edit and blocks clipboard 
 it('keeps practice available without a database and never turns late input into a second result', async () => {
   vi.stubGlobal('indexedDB', undefined);
   await selectFile('ab');
-  expect(el('totals').textContent).toContain('You can still practice');
+  expect(el('storage-notice').textContent).toContain('You can still practice');
   type('before start');
   el('start').click();
   type('abc');
@@ -95,19 +99,7 @@ it('keeps practice available without a database and never turns late input into 
   type('after completion');
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Not saved'));
   expect(el('metrics').textContent).toContain('Inputs: 4');
-  expect(el('history').children.length).toBe(0);
-});
-
-it('leaves history intact if clearing fails', async () => {
-  await selectFile('x');
-  el('start').click();
-  type('x');
-  await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
-  vi.stubGlobal('confirm', () => true);
-  vi.stubGlobal('indexedDB', undefined);
-  await el('clear').onclick();
-  expect(el('totals').textContent).toBe('Could not clear local history.');
-  expect(el('history').children.length).toBe(1);
+  expect(el('progress').textContent).toBe('0 / 1 segments saved');
 });
 
 it('ignores a canceled selection and reports an unreadable file without exposing its error', async () => {
@@ -160,7 +152,10 @@ it('highlights wrong edits and lets the learner repeat without advancing progres
     type(null, 'deleteContentBackward');
     type('a');
     type(null, 'insertLineBreak');
-    await vi.waitFor(() => expect(el('history').children.length).toBe(attempt));
+    await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+    expect(await loadHistory()).toHaveLength(attempt);
+    el('finish').click();
+    expect(el('segment-setup').hidden).toBe(false);
     expect(el('metrics').textContent).toContain('Inputs: 4 · Mistakes: 1 · Corrections: 1');
     expect(el('progress').textContent).toBe('1 / 1 segments saved');
     expect(el('resume').hidden).toBe(true);
@@ -174,6 +169,8 @@ it('shows an unsaved IME result and retries without losing or duplicating it', a
   const db = indexedDB;
   vi.stubGlobal('indexedDB', undefined);
   el('entry').dispatchEvent(new Event('compositionstart'));
+  el('entry').dispatchEvent(Object.assign(new Event('compositionupdate'), { data: 'ねこ' }));
+  expect(el('code').querySelector('.cursor').dataset.preedit).toBe('ねこ');
   type('interim');
   expect(el('entry').value).toBe('');
   el('entry').dispatchEvent(Object.assign(new Event('compositionend'), { data: '猫' }));
@@ -183,8 +180,5 @@ it('shows an unsaved IME result and retries without losing or duplicating it', a
   expect(await loadHistory()).toEqual([]);
   el('retry').click();
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
-  expect(el('history').children.length).toBe(1);
-  vi.stubGlobal('confirm', () => true);
-  el('clear').click();
-  await vi.waitFor(() => expect(el('progress').textContent).toBe('0 / 1 segments saved'));
+  expect(await loadHistory()).toHaveLength(1);
 });

@@ -1,17 +1,14 @@
 import { checkpointKey, SourceError, splitSource } from '../practice/source.js';
 import { editLesson, newLesson } from '../practice/lesson.js';
-import { fileProgress, historyTotals } from '../practice/progress.js';
+import { fileProgress } from '../practice/progress.js';
 import { createGitHubImporter, RateLimitError } from '../data/github.js';
 import { readSource } from '../data/local-file.js';
-import { languageFromQuery, translator } from '../i18n/locale.js';
-import { describe, localizePage, segmentOptions } from './view.js';
-import { clearHistory, loadHistory, saveResult } from '../data/indexeddb-history.js';
+import { describe, configurePage, segmentOptions } from './view.js';
+import { loadHistory, saveResult } from '../data/indexeddb-history.js';
 import { bindPracticeField, showSegment } from './practice-field.js';
 
-export function mountPractice(document, search) {
-  const language = languageFromQuery(search);
-  const t = translator(language);
-  localizePage(document, language, t);
+export async function mountPractice(document, search, hash = '') {
+  const { language, t } = configurePage(document, search, 'Code Typing · Lesson');
   const el = (id) => document.getElementById(id);
   const picker = el('source');
   const selector = el('segment');
@@ -25,10 +22,6 @@ export function mountPractice(document, search) {
   let highlight;
   let result;
 
-  el('theme').onchange = (event) => {
-    document.documentElement.dataset.theme = event.target.value;
-  };
-
   function renderProgress() {
     const { completed, firstUnfinished } = fileProgress(records, fileKey, segments);
     el('progress').textContent = t('{completed} / {total} segments saved', {
@@ -39,40 +32,14 @@ export function mountPractice(document, search) {
     el('resume').onclick = () => start(firstUnfinished);
   }
 
-  function renderHistory() {
-    const list = records.toSorted((a, b) => b.date - a.date);
-    const entries = document.createDocumentFragment();
-    for (const row of list) {
-      const item = document.createElement('li');
-      item.textContent = `${new Date(row.date).toLocaleString(language)} — ${describe(row, t)}`;
-      if (row.permalink) {
-        const reopen = document.createElement('button');
-        reopen.textContent = row.permalink;
-        reopen.onclick = () => importGitHub(row.permalink);
-        item.append(' ', reopen);
-      }
-      entries.append(item);
-    }
-    el('history').replaceChildren(entries);
-    el('totals').textContent = records.length
-      ? t('Lessons: {count} · {metrics}', {
-          count: records.length,
-          metrics: describe(historyTotals(records), t),
-        })
-      : t('No saved lessons yet.');
-    el('clear').disabled = !records.length;
-    renderProgress();
-  }
-
   async function refreshHistory() {
     try {
       records = await loadHistory();
+      el('storage-notice').textContent = '';
     } catch {
-      renderProgress();
-      el('totals').textContent = t('Local history unavailable. You can still practice.');
-      return;
+      el('storage-notice').textContent = t('Local history unavailable. You can still practice.');
     }
-    renderHistory();
+    renderProgress();
   }
 
   function stop() {
@@ -82,6 +49,8 @@ export function mountPractice(document, search) {
     field.value = '';
     el('code').replaceChildren();
     el('practice').hidden = el('outcome').hidden = true;
+    el('source-setup').hidden = el('segment-setup').hidden = false;
+    el('active-segment').textContent = '';
   }
 
   async function prepareLesson(text, name, url) {
@@ -153,8 +122,10 @@ export function mountPractice(document, search) {
     const segment = segments[index];
     lesson = newLesson(segment.target);
     highlight = showSegment(el('code'), segment);
+    el('source-setup').hidden = el('segment-setup').hidden = true;
     el('practice').hidden = false;
     el('tab').hidden = !segment.target.includes('\t');
+    el('active-segment').textContent = selector.options[index].textContent;
     field.focus();
   }
 
@@ -204,26 +175,30 @@ export function mountPractice(document, search) {
     void persist();
   }
 
-  bindPracticeField(field, commit);
+  bindPracticeField(field, commit, (text) => {
+    const cursor = el('code').querySelector('.cursor');
+    if (cursor && text) cursor.dataset.preedit = text;
+    else if (cursor) delete cursor.dataset.preedit;
+  });
   selector.onchange = stop;
   el('start').onclick = () => start(selector.selectedIndex);
   el('next').onclick = () => start(selector.selectedIndex + 1);
-  el('stop').onclick = el('finish').onclick = stop;
+  el('stop').onclick = el('finish').onclick = () => {
+    stop();
+    el('start').focus();
+  };
   el('tab').onclick = () => {
     commit('\t');
     field.focus();
   };
   el('retry').onclick = persist;
-  el('clear').onclick = async () => {
-    if (!confirm(t('Delete all local lesson results and file progress?'))) return;
-    try {
-      await clearHistory();
-      stop();
-      records = [];
-      renderHistory();
-    } catch {
-      el('totals').textContent = t('Could not clear local history.');
-    }
-  };
-  return refreshHistory();
+  if (hash) {
+    await refreshHistory();
+    const row = records.find((record) => `#${record.id}` === hash);
+    if (row?.permalink) await importGitHub(row.permalink);
+    else
+      el('notice').textContent = t(
+        'This lesson is no longer in local history. Choose a source to practice.'
+      );
+  }
 }

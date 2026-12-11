@@ -16,83 +16,15 @@
         <select id="theme">
           <option value="system" data-i18n="System"></option>
           <option value="light" data-i18n="Light"></option>
-          <option value="dark" data-i18n="Dark"></option>
-        </select>
-      </label>
+          <option value="dark" data-i18n="Dark"></option></select
+      ></label>
     </header>
     <main>
       <noscript>Enable JavaScript to practice.</noscript>
       <section aria-labelledby="title">
         <small data-i18n="01 / LOCAL PRACTICE"></small>
         <h1 id="title" data-i18n="Type your code."></h1>
-        <p id="file-hint" data-i18n="Choose a UTF-8 source file (up to 1 MiB)."></p>
-        <label class="file-picker"
-          ><span data-i18n="Choose file"></span
-          ><input id="source" type="file" aria-describedby="file-hint"
-        /></label>
-        <fieldset id="github-controls">
-          <legend data-i18n="Public GitHub source"></legend>
-          <p
-            data-i18n="Your browser contacts GitHub directly. Only the selected file is downloaded."
-          ></p>
-          <form id="github-form">
-            <label for="github-url" data-i18n="Repository URL or commit permalink"></label>
-            <input
-              type="url"
-              id="github-url"
-              required
-              placeholder="https://github.com/owner/repo"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <button data-i18n="Open GitHub URL"></button>
-          </form>
-          <div id="github-directory" hidden>
-            <label for="github-entries" data-i18n="Files and directories"></label>
-            <select id="github-entries"></select
-            ><button id="github-select" data-i18n="Open selection"></button>
-          </div>
-        </fieldset>
-        <p id="notice" role="status"></p>
-      </section>
-      <section id="workspace" hidden data-i18n-label="Practice workspace">
-        <div class="bar">
-          <h2 id="filename"></h2>
-          <span id="progress"></span>
-        </div>
-        <label
-          ><span data-i18n="Segment"></span>
-          <select id="segment"></select
-        ></label>
-        <button id="start" data-i18n="Start segment"></button
-        ><button id="resume" hidden data-i18n="Continue this file"></button>
-        <article id="practice" hidden>
-          <pre id="code" data-i18n-label="Source to type"></pre>
-          <label for="entry" data-i18n="Type here"></label>
-          <textarea
-            id="entry"
-            rows="2"
-            spellcheck="false"
-            autocorrect="off"
-            autocapitalize="off"
-            autocomplete="off"
-            aria-describedby="hint"
-          ></textarea>
-          <p
-            id="hint"
-            data-i18n="Indentation is skipped. Use Backspace to correct a mistake or Enter for a new line."
-          ></p>
-          <button id="tab" data-i18n="Insert literal tab"></button
-          ><button id="stop" data-i18n="Stop"></button>
-        </article>
-        <div id="outcome" hidden>
-          <h3 data-i18n="Segment complete"></h3>
-          <p id="metrics"></p>
-          <p id="saved" role="status"></p>
-          <button id="retry" hidden data-i18n="Retry save"></button
-          ><button id="next" data-i18n="Next segment"></button
-          ><button id="finish" data-i18n="Stop"></button>
-        </div>
+        <a id="lesson-link" href="./lesson.html" data-page-link data-i18n="Open a lesson"></a>
       </section>
       <section aria-labelledby="history-title">
         <small data-i18n="02 / THIS BROWSER"></small>

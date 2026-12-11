@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, expect, it, vi } from 'vitest';
+import { mountHome } from '../../src/ui/home.js';
 import { mountPractice } from '../../src/ui/app.js';
 import { loadHistory } from '../../src/data/indexeddb-history.js';
 
@@ -10,7 +11,7 @@ const el = (id) => document.getElementById(id);
 const repo = 'https://github.com/octo/demo';
 const commit = '1'.repeat(40),
   tree = '2'.repeat(40);
-const html = readFileSync('index.html', 'utf8');
+const html = readFileSync('lesson.html', 'utf8');
 async function mount(request) {
   vi.stubGlobal('indexedDB', new IDBFactory());
   vi.stubGlobal('fetch', request);
@@ -53,12 +54,20 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
     new InputEvent('beforeinput', { inputType: 'insertText', data: text, cancelable: true })
   );
   const pinned = `${repo}/blob/${commit}/demo.html`;
-  await vi.waitFor(() => expect(el('history').querySelector('button')?.textContent).toBe(pinned));
+  await vi.waitFor(() => expect(el('saved').textContent).toContain('保存しました'));
+  document.body.innerHTML = readFileSync('index.html', 'utf8')
+    .split('<body>')[1]
+    .split('</body>')[0];
+  await mountHome(document, '?hl=ja');
+  const reopen = el('history').querySelector('a');
+  expect(reopen.textContent).toBe(pinned);
   const records = await loadHistory();
   expect(records[0].permalink).toBe(pinned);
   expect(JSON.stringify(records)).not.toContain(text);
   request.mockResolvedValue(new Response(null, { status: 404 }));
-  await el('history').querySelector('button').onclick();
+  expect(reopen.hash).toBe(`#${records[0].id}`);
+  document.body.innerHTML = html.split('<body>')[1].split('</body>')[0];
+  await mountPractice(document, '?hl=ja', reopen.hash);
   expect(el('workspace').hidden).toBe(true);
   expect(el('notice').textContent).toContain('取得できません');
   expect(await loadHistory()).toEqual(records);

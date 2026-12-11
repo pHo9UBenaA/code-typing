@@ -11,13 +11,15 @@ function committedText(event) {
   }
 }
 
-export function bindPracticeField(field, commit) {
+export function bindPracticeField(field, commit, previewComposition) {
   let composing = false;
   field.addEventListener('compositionstart', () => {
     composing = true;
   });
+  field.addEventListener('compositionupdate', (event) => previewComposition(event.data));
   field.addEventListener('compositionend', (event) => {
     composing = false;
+    previewComposition('');
     commit(event.data);
   });
   field.onpaste = field.ondrop = (event) => event.preventDefault();

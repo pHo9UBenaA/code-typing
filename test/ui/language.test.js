@@ -4,19 +4,25 @@ import { expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { mountPractice } from '../../src/ui/app.js';
 
-const html = readFileSync('index.html', 'utf8');
+const home = readFileSync('index.html', 'utf8');
+const lesson = readFileSync('lesson.html', 'utf8');
 const byId = (id) => document.getElementById(id);
 
 it('uses the URL language across file validation, practice, history and deletion', async () => {
   vi.stubGlobal('indexedDB', new IDBFactory());
   try {
-    document.body.innerHTML = html.split('<body>')[1].split('</body>')[0];
+    document.body.innerHTML = home.split('<body>')[1].split('</body>')[0];
     window.history.replaceState(null, '', '/?hl=ja-JP');
     await import('../../src/main.js');
     expect(document.documentElement.lang).toBe('ja');
     expect(document.title).toContain('ローカル練習');
     expect(byId('theme').options[0].textContent).toBe('システム設定');
     await vi.waitFor(() => expect(byId('totals').textContent).toBe('まだ履歴はありません。'));
+    const lessonLink = byId('lesson-link').getAttribute('href');
+    document.body.innerHTML = lesson.split('<body>')[1].split('</body>')[0];
+    window.history.replaceState(null, '', lessonLink);
+    await import('../../src/lesson-page.js');
+    expect(document.title).toContain('レッスン');
     const select = async (text) => {
       Object.defineProperty(byId('source'), 'files', {
         value: [new File([text], 'code.txt')],
@@ -33,6 +39,9 @@ it('uses the URL language across file validation, practice, history and deletion
       new InputEvent('beforeinput', { inputType: 'insertText', data: '猫', cancelable: true })
     );
     await vi.waitFor(() => expect(byId('saved').textContent).toBe('このブラウザに保存しました。'));
+    document.body.innerHTML = home.split('<body>')[1].split('</body>')[0];
+    const { mountHome } = await import('../../src/ui/home.js');
+    await mountHome(document, '?hl=ja');
     expect(byId('history').textContent).toContain('入力: 1');
     const confirm = vi.fn(() => false);
     vi.stubGlobal('confirm', confirm);
@@ -40,10 +49,9 @@ it('uses the URL language across file validation, practice, history and deletion
     expect(confirm).toHaveBeenCalledWith('このブラウザの練習履歴と進捗をすべて削除しますか？');
     expect(byId('history').children.length).toBe(1);
 
-    document.body.innerHTML = html.split('<body>')[1].split('</body>')[0];
+    document.body.innerHTML = lesson.split('<body>')[1].split('</body>')[0];
     await mountPractice(document, '?hl=en');
     expect(document.documentElement.lang).toBe('en');
-    expect(byId('totals').textContent).toContain('Lessons: 1 · Inputs: 1');
     await select('猫');
     expect(byId('progress').textContent).toBe('1 / 1 segments saved');
   } finally {
