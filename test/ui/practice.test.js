@@ -14,6 +14,7 @@ beforeEach(async () => {
   await mountPractice(document, '');
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -163,22 +164,57 @@ it('highlights wrong edits and lets the learner repeat without advancing progres
   }
 });
 
-it('shows an unsaved IME result and retries without losing or duplicating it', async () => {
-  await selectFile('猫');
+it('moves the inline cursor forward on input and backward on correction', async () => {
+  await selectFile('ab');
   el('start').click();
-  const db = indexedDB;
-  vi.stubGlobal('indexedDB', undefined);
+  const cursorPositions = () =>
+    Array.from(el('code').querySelectorAll('.cursor'), (span) => span.textContent);
+  expect(cursorPositions()).toEqual(['a']);
+  type('a');
+  expect(cursorPositions()).toEqual(['b']);
+  type(null, 'deleteContentBackward');
+  expect(cursorPositions()).toEqual(['a']);
+});
+
+it('saves elapsed milliseconds from the first counted input to completion', async () => {
+  await selectFile('ab');
+  el('start').click();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(100);
+  type('a');
+  clock.mockReturnValue(350);
+  type('b');
+  await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+  expect(await loadHistory()).toMatchObject([{ elapsed: 250 }]);
+});
+
+it('counts an IME commit once and accepts the next ordinary input', async () => {
+  await selectFile('猫a');
+  el('start').click();
   el('entry').dispatchEvent(new Event('compositionstart'));
   el('entry').dispatchEvent(Object.assign(new Event('compositionupdate'), { data: 'ねこ' }));
   expect(el('code').querySelector('.cursor').dataset.preedit).toBe('ねこ');
   type('interim');
   expect(el('entry').value).toBe('');
   el('entry').dispatchEvent(Object.assign(new Event('compositionend'), { data: '猫' }));
+  expect(el('entry').value).toBe('猫');
+  type('a');
+  await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+  expect(await loadHistory()).toMatchObject([{ inputs: 2, mistakes: 0, corrections: 0 }]);
+});
+
+it('offers a visible retry after a failed save and saves the result only once', async () => {
+  await selectFile('x');
+  el('start').click();
+  const db = indexedDB;
+  vi.stubGlobal('indexedDB', undefined);
+  type('x');
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Not saved'));
-  expect(el('metrics').textContent).toContain('Inputs: 1 · Mistakes: 0');
+  expect(el('retry').closest('[hidden]')).toBeNull();
+  expect(el('retry').disabled).toBe(false);
   vi.stubGlobal('indexedDB', db);
   expect(await loadHistory()).toEqual([]);
   el('retry').click();
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+  expect(el('retry').hidden).toBe(true);
   expect(await loadHistory()).toHaveLength(1);
 });
