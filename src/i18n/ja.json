@@ -35,7 +35,7 @@
   "Home and history": "ホーム・練習履歴へ",
   "Code Typing · Lesson": "Code Typing · レッスン",
   "This lesson is no longer in local history. Choose a source to practice.": "このレッスンの履歴が見つかりません。練習するコードを選んでください。",
-  "Indentation is skipped. Use Backspace to correct a mistake or Enter for a new line.": "行頭のインデントは入力不要です。Backspace で訂正し、Enter で改行できます。",
+  "Press Enter after a code line. Blank lines and indentation are skipped.": "コードの行末で Enter を押します。空行とインデントは自動で飛ばします。",
   "Insert literal tab": "タブ文字を入力",
   "Stop": "終了",
   "Segment complete": "この区間の練習が終わりました",

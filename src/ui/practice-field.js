@@ -40,8 +40,8 @@ export function showSegment(node, segment) {
   const document = node.ownerDocument;
   const fragment = document.createDocumentFragment();
   const characters = [];
-  for (const { indent, body } of segment.lines) {
-    fragment.append(indent);
+  for (const { prefix, body } of segment.lines) {
+    fragment.append(prefix);
     for (const char of body) {
       const span = document.createElement('span');
       span.textContent = char;

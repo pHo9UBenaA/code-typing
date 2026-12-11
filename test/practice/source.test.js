@@ -13,6 +13,15 @@ it('groups whole lines and retains the final LF', () => {
   expect(splitSource('x'.repeat(998) + '\ny\n').map((x) => x.target.length)).toEqual([999, 2]);
 });
 
+it('requires one Enter between code lines but none for intervening blank lines, even across segments', () => {
+  const text = 'a\n'.repeat(20) + '\n  \t\n  b';
+  const [first, second] = splitSource(text);
+  expect(first.target).toBe('a\n'.repeat(20));
+  expect(second.target).toBe('b');
+  expect(second.lines.map((line) => line.prefix + line.body).join('')).toBe('\n  \t\n  b');
+  expect(splitSource('\n \t\n').every((segment) => !segment.target)).toBe(true);
+});
+
 it('fills the character limit without emitting an empty line or segment', () => {
   expect(splitSource('')).toEqual([]);
   const text = 'a\n' + 'z'.repeat(998);
@@ -34,11 +43,13 @@ it('partitions arbitrary source without losing display or target characters', ()
     fc.property(fc.array(chunk, { maxLength: 60 }), (chunks) => {
       const text = chunks.join('');
       const parts = splitSource(text);
-      expect(parts.flatMap((p) => p.lines.map((l) => l.indent + l.body)).join('')).toBe(text);
-      expect(parts.map((p) => p.target).join('')).toBe(text.replace(/^[ \t]+/gm, ''));
+      expect(parts.flatMap((p) => p.lines.map((l) => l.prefix + l.body)).join('')).toBe(text);
+      expect(parts.map((p) => p.target).join('')).toBe(
+        text.replace(/^[ \t]*\n/gm, '').replace(/^[ \t]+/gm, '')
+      );
       for (const part of parts) {
         expect(part.lines.length).toBeLessThanOrEqual(20);
-        expect([...part.lines.map((l) => l.indent + l.body).join('')].length).toBeLessThanOrEqual(
+        expect([...part.lines.map((l) => l.prefix + l.body).join('')].length).toBeLessThanOrEqual(
           1000
         );
       }
@@ -48,6 +59,6 @@ it('partitions arbitrary source without losing display or target characters', ()
 
 it('uses a versioned content key independent of the filename', async () => {
   expect(await checkpointKey('abc')).toBe(
-    'v1:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    'v2:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
   );
 });

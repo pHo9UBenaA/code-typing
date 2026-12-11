@@ -32,15 +32,15 @@ export function splitSource(text) {
   for (const [line] of text.matchAll(/[^\n]*\n|[^\n]+$/g)) {
     lineNumber++;
     const chars = [...line];
-    const indentLength = line.match(/^[ \t]*/)[0].length;
+    const skippedPrefixLength = line.match(/^[ \t]*\n?/)[0].length;
     for (let start = 0; start < chars.length; start += maxPoints) {
       const chunk = chars.slice(start, start + maxPoints);
       if (lines.length === maxLines || points + chunk.length > maxPoints) flush();
-      const indentEnd = Math.max(0, indentLength - start);
+      const targetStart = Math.max(0, skippedPrefixLength - start);
       lines.push({
         number: lineNumber,
-        indent: chunk.slice(0, indentEnd).join(''),
-        body: chunk.slice(indentEnd).join(''),
+        prefix: chunk.slice(0, targetStart).join(''),
+        body: chunk.slice(targetStart).join(''),
       });
       points += chunk.length;
     }
@@ -51,5 +51,5 @@ export function splitSource(text) {
 
 export async function checkpointKey(text) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return `v1:${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+  return `v2:${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
