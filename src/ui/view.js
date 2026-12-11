@@ -1,5 +1,8 @@
 import { languageFromQuery, translator } from '../i18n/locale.js';
 
+import moon from './icons/moon.svg?raw';
+import sun from './icons/sun.svg?raw';
+
 export function configurePage(document, search, title) {
   const query = new URLSearchParams(search);
   const language = languageFromQuery(search);
@@ -14,20 +17,30 @@ export function configurePage(document, search, title) {
   }
   const theme = document.getElementById('theme');
   const initial = query.get('theme');
-  theme.value = ['light', 'dark'].includes(initial) ? initial : 'system';
+  let selected = ['light', 'dark'].includes(initial) ? initial : null;
+  const prefersDark = document.defaultView.matchMedia('(prefers-color-scheme: dark)');
   function pageHref(path, hash = '') {
     const params = new URLSearchParams({ hl: language });
-    if (theme.value !== 'system') params.set('theme', theme.value);
+    if (selected) params.set('theme', selected);
     return `${path}?${params}${hash}`;
   }
   function applyTheme() {
-    document.documentElement.dataset.theme = theme.value;
+    const mode = selected ?? (prefersDark.matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = mode;
+    const dark = mode === 'dark';
+    theme.innerHTML = dark ? sun : moon;
+    theme.title = t(dark ? 'Switch to light mode' : 'Switch to dark mode');
+    theme.setAttribute('aria-label', theme.title);
     for (const link of document.querySelectorAll('a[data-page-link]')) {
       const path = link.getAttribute('href').split(/[?#]/)[0];
       link.setAttribute('href', pageHref(path, link.hash));
     }
   }
-  theme.onchange = applyTheme;
+  theme.onclick = () => {
+    selected = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme();
+  };
+  prefersDark.onchange = applyTheme;
   applyTheme();
   return { language, t, pageHref };
 }

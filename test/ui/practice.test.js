@@ -41,13 +41,12 @@ it('starts in system appearance and can switch either way without losing the les
   expect(el('code').querySelector('img')).toBeNull();
   expect(el('code').textContent).toBe('   <img>\tx');
   expect(el('code').querySelector('.cursor').textContent).toBe('<');
-  expect(el('theme').value).toBe('system');
+  expect(el('theme').getAttribute('aria-label')).toBe('Switch to dark mode');
   const firstCharacter = el('code').querySelector('.cursor');
   type('<img>');
   expect(el('code').firstElementChild).toBe(firstCharacter);
-  for (const mode of ['dark', 'light', 'system']) {
-    el('theme').value = mode;
-    el('theme').dispatchEvent(new Event('change'));
+  for (const mode of ['dark', 'light']) {
+    el('theme').click();
     expect(document.documentElement.dataset.theme).toBe(mode);
   }
   el('tab').click();

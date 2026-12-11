@@ -27,10 +27,23 @@ it('links to a real lesson document and keeps input on the code surface', async 
   expect(el('entry').getAttribute('aria-label')).toBeTruthy();
 });
 
+it('offers light mode on a dark OS and carries an explicit switch into navigation', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  loadPage('index.html');
+  await mountHome(document, '?hl=ja');
+  const button = el('theme');
+  expect(button.tagName).toBe('BUTTON');
+  expect(button.querySelector('svg')).not.toBeNull();
+  expect(button.getAttribute('aria-label')).toBe('ライトモードに切り替える');
+  button.click();
+  expect(button.getAttribute('aria-label')).toBe('ダークモードに切り替える');
+  expect(el('create-link').getAttribute('href')).toBe('./lesson.html?hl=ja&theme=light#create');
+});
+
 it('refreshes cached history on Back, including when storage is unavailable', async () => {
   loadPage('index.html');
   await mountHome(document, '?hl=ja&theme=dark');
-  expect(el('theme').value).toBe('dark');
+  expect(document.documentElement.dataset.theme).toBe('dark');
   expect(el('lesson-link').getAttribute('href')).toBe('./lessons.html?hl=ja&theme=dark');
   const restored = () =>
     window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));

@@ -16,7 +16,7 @@ it('uses the URL language across file validation, practice, history and deletion
     await import('../../src/main.js');
     expect(document.documentElement.lang).toBe('ja');
     expect(document.title).toContain('ローカル練習');
-    expect(byId('theme').options[0].textContent).toBe('システム設定');
+    expect(byId('theme').getAttribute('aria-label')).toBe('ダークモードに切り替える');
     await vi.waitFor(() => expect(byId('totals').textContent).toBe('まだ履歴はありません。'));
     const lessonLink = byId('create-link').getAttribute('href');
     document.body.innerHTML = lesson.split('<body>')[1].split('</body>')[0];
