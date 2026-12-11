@@ -201,7 +201,13 @@ export async function mountPractice(document, search, hash = '') {
     field.focus();
   };
   el('retry').onclick = persist;
-  if (hash) {
+  if (hash === '#example-filter') {
+    await prepareLesson(
+      'const scores = [12, 8, 15];\n\nconst passing = scores.filter(score => score >= 10);',
+      t('Filter an array')
+    );
+    start(0);
+  } else if (hash && hash !== '#create') {
     await refreshHistory();
     const row = records.find((record) => `#${record.id}` === hash);
     if (row?.permalink) await importGitHub(row.permalink);

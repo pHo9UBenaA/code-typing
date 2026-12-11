@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lessons</title>
+    <link rel="stylesheet" href="./src/ui/style.css" />
+    <script type="module" src="./src/catalog-page.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="./index.html" data-page-link data-i18n="Home and history"></a
+      ><label
+        ><span data-i18n="Appearance"></span>
+        <select id="theme">
+          <option value="system" data-i18n="System"></option>
+          <option value="light" data-i18n="Light"></option>
+          <option value="dark" data-i18n="Dark"></option></select
+      ></label>
+    </header>
+    <main>
+      <h1 data-i18n="Lessons"></h1>
+      <p data-i18n="Choose a short example or bring your own code."></p>
+      <div class="cards">
+        <section>
+          <small>JavaScript</small>
+          <h2 data-i18n="Filter an array"></h2>
+          <a
+            class="primary"
+            data-page-link
+            href="./lesson.html#example-filter"
+            data-i18n="Start segment"
+          ></a>
+        </section>
+        <section>
+          <h2 data-i18n="Create a lesson"></h2>
+          <p data-i18n="Use a local file or a public GitHub repository."></p>
+          <a data-page-link href="./lesson.html#create" data-i18n="Choose a lesson source"></a>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

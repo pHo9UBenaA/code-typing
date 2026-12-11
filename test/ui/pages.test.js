@@ -17,7 +17,8 @@ it('links to a real lesson document and keeps input on the code surface', async 
   loadPage('index.html');
   await mountHome(document, '?hl=ja');
   expect(el('entry')).toBeNull();
-  expect(el('lesson-link').getAttribute('href')).toBe('./lesson.html?hl=ja');
+  expect(el('lesson-link').getAttribute('href')).toBe('./lessons.html?hl=ja');
+  expect(el('create-link').getAttribute('href')).toBe('./lesson.html?hl=ja#create');
   loadPage('lesson.html');
   await mountPractice(document, '?hl=ja');
   expect(el('history')).toBeNull();
@@ -30,7 +31,7 @@ it('refreshes cached history on Back, including when storage is unavailable', as
   loadPage('index.html');
   await mountHome(document, '?hl=ja&theme=dark');
   expect(el('theme').value).toBe('dark');
-  expect(el('lesson-link').getAttribute('href')).toBe('./lesson.html?hl=ja&theme=dark');
+  expect(el('lesson-link').getAttribute('href')).toBe('./lessons.html?hl=ja&theme=dark');
   const restored = () =>
     window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
   await saveResult({ id: 'x', date: 5, elapsed: 0, inputs: 1, mistakes: 0, corrections: 0 });
@@ -41,6 +42,20 @@ it('refreshes cached history on Back, including when storage is unavailable', as
   vi.stubGlobal('indexedDB', undefined);
   restored();
   await vi.waitFor(() => expect(el('totals').textContent).toContain('履歴を読み込めません'));
+});
+
+it('starts a catalog lesson without a file picker or a network request', async () => {
+  loadPage('lessons.html');
+  await import('../../src/catalog-page.js');
+  const sample = document.querySelector('a[href*="#example-"]');
+  expect(sample.pathname).toBe('/lesson.html');
+  loadPage('lesson.html');
+  vi.stubGlobal('fetch', vi.fn());
+  await mountPractice(document, sample.search, sample.hash);
+  expect(el('source-setup').hidden).toBe(true);
+  expect(el('practice').hidden).toBe(false);
+  expect(el('code').textContent.length).toBeGreaterThan(0);
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 it('can start a new lesson if a history bookmark no longer exists', async () => {

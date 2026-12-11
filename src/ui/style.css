@@ -1,11 +1,11 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f6f5ef, #181b1b);
-  --surface: light-dark(#fffefa, #202525);
-  --ink: light-dark(#242a2a, #edeee8);
-  --muted: light-dark(#545e58, #b2bcb6);
-  --accent: light-dark(#116447, #88e1b2);
-  --border: light-dark(#cdcec4, #414946);
+  --bg: light-dark(#f2e5bc, #282828);
+  --surface: light-dark(#fbf1c7, #32302f);
+  --ink: light-dark(#3c3836, #ebdbb2);
+  --muted: light-dark(#665c54, #bdae93);
+  --accent: light-dark(#386649, #83a598);
+  --border: light-dark(#ab9875, #74685b);
   --error: light-dark(#a12028, #ff999d);
 }
 :root[data-theme='light'] {
@@ -53,7 +53,7 @@ small {
   color: var(--accent);
 }
 main {
-  padding: 1rem 0 4rem;
+  padding: clamp(1.25rem, 4vw, 3rem) 0 5rem;
 }
 section {
   padding: 1.6rem 0;
@@ -71,6 +71,8 @@ h3 {
 }
 button,
 select,
+input[type='url'],
+.primary,
 .file-picker {
   color: var(--ink);
   background: var(--surface);
@@ -162,6 +164,95 @@ small {
 }
 p {
   margin: 0.6rem 0;
+}
+.actions,
+#segment-setup,
+#github-directory:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  align-items: center;
+}
+.actions {
+  margin-block: 0.8rem;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin-block: 2rem;
+}
+.cards section,
+fieldset,
+#outcome {
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--surface);
+}
+fieldset {
+  margin: 1.5rem 0 0;
+  min-inline-size: 0;
+}
+legend {
+  font-weight: 700;
+}
+#github-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+#github-form label {
+  grid-column: 1/-1;
+}
+input[type='url'] {
+  min-width: 0;
+  cursor: text;
+}
+.primary,
+#start,
+#next {
+  display: inline-block;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 650;
+  text-decoration: none;
+}
+[hidden] {
+  display: none !important;
+}
+button + button {
+  margin-inline-start: 0.4rem;
+}
+#outcome {
+  margin-top: 1rem;
+  scroll-margin-block-start: 1rem;
+}
+.speed {
+  color: var(--accent);
+  font-size: 1.25rem;
+}
+.speed strong {
+  font:
+    700 2.5rem/1.2 ui-monospace,
+    monospace;
+}
+.muted,
+#hint {
+  color: var(--muted);
+}
+select {
+  max-width: 100%;
+}
+@media (max-width: 36rem) {
+  #github-form {
+    grid-template-columns: 1fr;
+  }
+  header {
+    align-items: center;
+    gap: 0.4rem;
+  }
 }
 #history {
   max-height: 20rem;

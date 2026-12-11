@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   base: './',
-  build: { rolldownOptions: { input: ['index.html', 'lesson.html'] } },
+  build: { rolldownOptions: { input: ['index.html', 'lessons.html', 'lesson.html'] } },
   test: {
     coverage: {
       provider: 'v8',
