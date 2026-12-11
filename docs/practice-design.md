@@ -46,7 +46,7 @@ If cleared for release, connecting Drive or switching to another Drive account c
 
 ## Open product decisions
 
-- **Scoring.** Use [Soukoreff and MacKenzie's text-entry metrics](https://www.yorku.ca/mack/chi03.html) as a reference for keystrokes per character and corrected versus uncorrected errors. The milestone counters above describe editing actions, not the paper's metrics. No composite score has been selected; do not report one.
+- **Scoring.** Use [Soukoreff and MacKenzie's text-entry metrics](https://www.yorku.ca/mack/chi03.html) as a reference for keystrokes per character and corrected versus uncorrected errors. The milestone counters above describe editing actions, not the paper's metrics. Result WPM divides completed target code points by five and by elapsed minutes; extra edits do not inflate it. Show a dash for zero elapsed time. No composite score has been selected; do not report one.
 
 ## Implementation and release checks
 

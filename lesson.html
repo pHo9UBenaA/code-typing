@@ -83,21 +83,25 @@
               aria-describedby="code hint"
             ></textarea>
           </div>
-          <p
-            id="hint"
-            data-i18n="Press Enter after a code line. Blank lines and indentation are skipped."
-          ></p>
-          <button id="tab" data-i18n="Insert literal tab"></button
-          ><button id="stop" data-i18n="Stop"></button>
+          <div id="practice-actions">
+            <p
+              id="hint"
+              data-i18n="Press Enter after a code line. Blank lines and indentation are skipped."
+            ></p>
+            <button id="tab" data-i18n="Insert literal tab"></button
+            ><button id="stop" data-i18n="Stop"></button>
+          </div>
         </article>
-        <div id="outcome" hidden>
-          <h3 data-i18n="Segment complete"></h3>
+        <section id="outcome" tabindex="-1" aria-labelledby="result-title" hidden>
+          <h2 id="result-title" data-i18n="Segment complete"></h2>
+          <p class="speed"><strong id="wpm"></strong> WPM</p>
+          <p class="muted" data-i18n="Five completed characters count as one word."></p>
           <p id="metrics"></p>
           <p id="saved" role="status"></p>
           <button id="retry" hidden data-i18n="Retry save"></button
           ><button id="next" data-i18n="Next segment"></button
           ><button id="finish" data-i18n="Stop"></button>
-        </div>
+        </section>
       </section>
     </main>
   </body>

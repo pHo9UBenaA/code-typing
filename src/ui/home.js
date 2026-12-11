@@ -1,5 +1,5 @@
 import { clearHistory, loadHistory } from '../data/indexeddb-history.js';
-import { historyTotals } from '../practice/progress.js';
+import { historyTotals, wordsPerMinute } from '../practice/progress.js';
 import { configurePage, describe } from './view.js';
 
 export function mountHome(document, search) {
@@ -9,7 +9,7 @@ export function mountHome(document, search) {
     const entries = document.createDocumentFragment();
     for (const row of records.toSorted((a, b) => b.date - a.date)) {
       const item = document.createElement('li');
-      item.textContent = `${new Date(row.date).toLocaleString(language)} — ${describe(row, t)}`;
+      item.textContent = `${new Date(row.date).toLocaleString(language)} — ${describe(row, t)} · ${wordsPerMinute(row) ?? '—'} WPM`;
       if (row.permalink) {
         const reopen = document.createElement('a');
         reopen.textContent = row.permalink;

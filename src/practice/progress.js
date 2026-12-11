@@ -8,6 +8,13 @@ export function fileProgress(records, fileKey, segments) {
   };
 }
 
+export function wordsPerMinute({ inputs, corrections, elapsed }) {
+  if (!elapsed) return null;
+  // Backspace counts as an input and removes one previously inserted code point.
+  const completedCharacters = inputs - 2 * corrections;
+  return Math.round(completedCharacters / 5 / (elapsed / 60_000));
+}
+
 export function historyTotals(records) {
   const totals = { inputs: 0, mistakes: 0, corrections: 0, elapsed: 0 };
   for (const row of records) {

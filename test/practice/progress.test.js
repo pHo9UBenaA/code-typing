@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { fileProgress, historyTotals } from '../../src/practice/progress.js';
+import { fileProgress, historyTotals, wordsPerMinute } from '../../src/practice/progress.js';
+
+it('measures completed text, not extra keystrokes, in five-character words', () => {
+  expect(wordsPerMinute({ inputs: 17, corrections: 1, elapsed: 30_000 })).toBe(6);
+  expect(wordsPerMinute({ inputs: 1, corrections: 0, elapsed: 0 })).toBeNull();
+});
 
 it('counts repeats in history but only once toward the matching file', () => {
   const row = Object.freeze({

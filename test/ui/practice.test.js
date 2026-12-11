@@ -185,6 +185,10 @@ it('saves elapsed milliseconds from the first counted input to completion', asyn
   type('b');
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
   expect(await loadHistory()).toMatchObject([{ elapsed: 250 }]);
+  expect(el('wpm').textContent).toBe('96');
+  expect(el('practice').hidden).toBe(false);
+  expect(el('entry').hidden).toBe(true);
+  expect(document.activeElement).toBe(el('outcome'));
 });
 
 it('counts an IME commit once and accepts the next ordinary input', async () => {

@@ -1,6 +1,6 @@
 import { checkpointKey, SourceError, splitSource } from '../practice/source.js';
 import { editLesson, newLesson } from '../practice/lesson.js';
-import { fileProgress } from '../practice/progress.js';
+import { fileProgress, wordsPerMinute } from '../practice/progress.js';
 import { createGitHubImporter, RateLimitError } from '../data/github.js';
 import { readSource } from '../data/local-file.js';
 import { describe, configurePage, segmentOptions } from './view.js';
@@ -123,7 +123,7 @@ export async function mountPractice(document, search, hash = '') {
     lesson = newLesson(segment.target);
     highlight = showSegment(el('code'), segment);
     el('source-setup').hidden = el('segment-setup').hidden = true;
-    el('practice').hidden = false;
+    el('practice').hidden = field.hidden = el('practice-actions').hidden = false;
     el('tab').hidden = !segment.target.includes('\t');
     el('active-segment').textContent = selector.options[index].textContent;
     field.focus();
@@ -168,10 +168,19 @@ export async function mountPractice(document, search, hash = '') {
       mistakes,
       corrections,
     };
-    el('practice').hidden = true;
-    el('outcome').hidden = false;
+    field.hidden = el('practice-actions').hidden = true;
+    const summary = el('outcome');
+    summary.hidden = false;
+    el('wpm').textContent = wordsPerMinute(result) ?? '—';
     el('metrics').textContent = describe(result, t);
     el('next').hidden = index + 1 === segments.length;
+    summary.focus({ preventScroll: true });
+    summary.scrollIntoView({
+      behavior: document.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+      block: 'start',
+    });
     void persist();
   }
 

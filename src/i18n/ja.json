@@ -38,6 +38,7 @@
   "Press Enter after a code line. Blank lines and indentation are skipped.": "コードの行末で Enter を押します。空行とインデントは自動で飛ばします。",
   "Insert literal tab": "タブ文字を入力",
   "Stop": "終了",
+  "Five completed characters count as one word.": "入力対象の5文字を1語として計算します。",
   "Segment complete": "この区間の練習が終わりました",
   "Retry save": "保存を再試行",
   "Next segment": "次の区間へ",
