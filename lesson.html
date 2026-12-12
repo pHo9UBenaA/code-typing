@@ -10,50 +10,20 @@
   </head>
   <body>
     <header>
-      <nav class="actions">
-        <a id="home-link" href="./index.html" data-page-link data-i18n="Home and history"></a
-        ><a href="./lessons.html" data-page-link data-i18n="Lessons"></a>
-      </nav>
+      <a id="home-link" href="./index.html" data-page-link
+        ><strong>Code<span> / </span>Typing</strong></a
+      >
       <button id="theme" type="button"></button>
     </header>
     <main>
       <noscript>Enable JavaScript to practice.</noscript>
-      <section id="source-setup" aria-labelledby="title">
-        <small data-i18n="01 / LOCAL PRACTICE"></small>
-        <h1 id="title" data-i18n="Choose a lesson source"></h1>
-        <p id="file-hint" data-i18n="Choose a UTF-8 source file (up to 1 MiB)."></p>
-        <label class="file-picker"
-          ><span data-i18n="Choose file"></span
-          ><input id="source" type="file" aria-describedby="file-hint"
-        /></label>
-        <fieldset id="github-controls">
-          <legend data-i18n="Public GitHub source"></legend>
-          <p
-            data-i18n="Your browser contacts GitHub directly. Only the selected file is downloaded."
-          ></p>
-          <form id="github-form">
-            <label for="github-url" data-i18n="Repository URL or commit permalink"></label>
-            <input
-              type="url"
-              id="github-url"
-              required
-              placeholder="https://github.com/owner/repo"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <button data-i18n="Open GitHub URL"></button>
-          </form>
-          <div id="github-directory" hidden>
-            <label for="github-entries" data-i18n="Files and directories"></label>
-            <select id="github-entries"></select
-            ><button id="github-select" data-i18n="Open selection"></button>
-          </div>
-        </fieldset>
-        <p id="notice" role="status"></p>
-      </section>
+      <p id="notice" role="status"></p>
       <section id="workspace" hidden data-i18n-label="Practice workspace">
         <div class="bar">
-          <h2 id="filename"></h2>
+          <div class="lesson-heading">
+            <h1 id="filename"></h1>
+            <span id="source-info"></span>
+          </div>
           <span id="progress"></span>
           <span id="active-segment"></span>
         </div>

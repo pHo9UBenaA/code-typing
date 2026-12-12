@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
+import { registerSource } from '../../src/data/library.js';
+import { mountHome } from '../../src/ui/home.js';
 import { mountPractice } from '../../src/ui/app.js';
 import { loadHistory } from '../../src/data/indexeddb-history.js';
 
@@ -11,7 +13,6 @@ const el = (id) => document.getElementById(id);
 beforeEach(async () => {
   vi.stubGlobal('indexedDB', new IDBFactory());
   document.body.innerHTML = html.split('<body>')[1].split('</body>')[0];
-  await mountPractice(document, '');
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -19,11 +20,14 @@ afterEach(() => {
 });
 
 async function selectFile(text, name = 'practice.txt') {
-  Object.defineProperty(el('source'), 'files', {
-    value: [new File([text], name)],
-    configurable: true,
-  });
-  await el('source').onchange();
+  const { id } = await registerSource({ name, text });
+  await mountPractice(document, '', `#${id}`);
+}
+async function openHome() {
+  document.body.innerHTML = readFileSync('index.html', 'utf8')
+    .split('<body>')[1]
+    .split('</body>')[0];
+  await mountHome(document, '');
 }
 function type(data, inputType = 'insertText') {
   el('entry').dispatchEvent(new InputEvent('beforeinput', { inputType, data, cancelable: true }));
@@ -34,7 +38,7 @@ it('starts in system appearance and can switch either way without losing the les
   expect(el('workspace').hidden, el('notice').textContent).toBe(false);
   el('start').click();
   expect(document.activeElement).toBe(el('entry'));
-  expect(el('source-setup').hidden).toBe(true);
+  expect(el('source')).toBeNull();
   expect(el('segment-setup').hidden).toBe(true);
   expect(el('active-segment').textContent).toBe('1/1 · lines 1–1');
   expect(el('filename').children.length).toBe(0);
@@ -88,11 +92,8 @@ it('restores the accepted text after a non-cancelable edit and blocks clipboard 
 });
 
 it('keeps practice available without a database and never turns late input into a second result', async () => {
-  vi.stubGlobal('indexedDB', undefined);
   await selectFile('ab');
-  expect(el('storage-notice').textContent).toContain('You can still practice');
-  type('before start');
-  el('start').click();
+  vi.stubGlobal('indexedDB', undefined);
   type('abc');
   expect(el('code').querySelector('.wrong').textContent).toBe('c');
   type(null, 'deleteContentBackward');
@@ -103,6 +104,7 @@ it('keeps practice available without a database and never turns late input into 
 });
 
 it('ignores a canceled selection and reports an unreadable file without exposing its error', async () => {
+  await openHome();
   await el('source').onchange();
   expect(el('notice').textContent).toBe('');
   Object.defineProperty(el('source'), 'files', {
@@ -117,11 +119,11 @@ it('ignores a canceled selection and reports an unreadable file without exposing
   });
   await el('source').onchange();
   expect(el('notice').textContent).toBe('Could not open this file.');
-  expect(el('workspace').hidden).toBe(true);
+  expect(el('library').children).toHaveLength(1);
   expect(el('source').disabled).toBe(false);
 });
 
-it('resumes the first unfinished segment after a renamed file is selected', async () => {
+it('resumes the first unfinished segment when a saved lesson is reopened', async () => {
   const lines = 'x\n'.repeat(20);
   await selectFile(lines + 'y');
   el('start').click();
@@ -130,16 +132,17 @@ it('resumes the first unfinished segment after a renamed file is selected', asyn
   el('next').click();
   type('z');
   el('stop').click();
-  await selectFile(lines + 'y', 'renamed');
-  el('resume').click();
+  await selectFile(lines + 'y');
   expect(el('entry').value).toBe('');
   expect(el('code').textContent).toBe('y');
   expect((await loadHistory()).length).toBe(1);
 });
 
 it('rejects an untypable file before showing the workspace', async () => {
-  await selectFile(' \t');
-  expect(el('workspace').hidden).toBe(true);
+  await openHome();
+  Object.defineProperty(el('source'), 'files', { value: [new File([' \t'], 'blank')] });
+  await el('source').onchange();
+  expect(el('library').children).toHaveLength(1);
   expect(el('notice').textContent).toContain('nothing to type');
 });
 
@@ -161,6 +164,20 @@ it('highlights wrong edits and lets the learner repeat without advancing progres
     expect(el('resume').hidden).toBe(true);
     expect(el('next').hidden).toBe(true);
   }
+});
+
+it('returns to the current input position after checking lesson details', async () => {
+  await selectFile('ab');
+  type('a');
+  const button = el('source-info').querySelector('button');
+  const panel = el(button.getAttribute('popovertarget'));
+  button.focus();
+  panel.ontoggle({ newState: 'open' });
+  expect(document.activeElement).toBe(button);
+  panel.ontoggle({ newState: 'closed' });
+  expect(document.activeElement).toBe(el('entry'));
+  expect(el('entry').value).toBe('a');
+  expect(el('code').querySelector('.cursor').textContent).toBe('b');
 });
 
 it('moves the inline cursor forward on input and backward on correction', async () => {

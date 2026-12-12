@@ -18,11 +18,6 @@ it('uses the URL language across file validation, practice, history and deletion
     expect(document.title).toContain('ローカル練習');
     expect(byId('theme').getAttribute('aria-label')).toBe('ダークモードに切り替える');
     await vi.waitFor(() => expect(byId('totals').textContent).toBe('まだ履歴はありません。'));
-    const lessonLink = byId('create-link').getAttribute('href');
-    document.body.innerHTML = lesson.split('<body>')[1].split('</body>')[0];
-    window.history.replaceState(null, '', lessonLink);
-    await import('../../src/lesson-page.js');
-    expect(document.title).toContain('レッスン');
     const select = async (text) => {
       Object.defineProperty(byId('source'), 'files', {
         value: [new File([text], 'code.txt')],
@@ -33,7 +28,15 @@ it('uses the URL language across file validation, practice, history and deletion
     await select('');
     expect(byId('notice').textContent).toBe('ファイルが空です。');
     await select('猫');
-    byId('start').click();
+    await select('猫');
+    expect(byId('notice').textContent).toContain('登録済み');
+    expect(byId('library').children).toHaveLength(2);
+    const link = byId('library').lastElementChild.querySelector('a');
+    document.body.innerHTML = lesson.split('<body>')[1].split('</body>')[0];
+    window.history.replaceState(null, '', link.href);
+    await import('../../src/lesson-page.js');
+    await vi.waitFor(() => expect(byId('practice').hidden).toBe(false));
+    expect(document.title).toContain('レッスン');
     expect(byId('code').textContent).toBe('猫');
     byId('entry').dispatchEvent(
       new InputEvent('beforeinput', { inputType: 'insertText', data: '猫', cancelable: true })
@@ -50,9 +53,8 @@ it('uses the URL language across file validation, practice, history and deletion
     expect(byId('history').children.length).toBe(1);
 
     document.body.innerHTML = lesson.split('<body>')[1].split('</body>')[0];
-    await mountPractice(document, '?hl=en');
+    await mountPractice(document, '?hl=en', link.hash);
     expect(document.documentElement.lang).toBe('en');
-    await select('猫');
     expect(byId('progress').textContent).toBe('1 / 1 segments saved');
   } finally {
     window.history.replaceState(null, '', '/');

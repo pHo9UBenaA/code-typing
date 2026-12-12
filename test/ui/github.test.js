@@ -15,8 +15,10 @@ const html = readFileSync('lesson.html', 'utf8');
 async function mount(request) {
   vi.stubGlobal('indexedDB', new IDBFactory());
   vi.stubGlobal('fetch', request);
-  document.body.innerHTML = html.split('<body>')[1].split('</body>')[0];
-  await mountPractice(document, '?hl=ja');
+  document.body.innerHTML = readFileSync('index.html', 'utf8')
+    .split('<body>')[1]
+    .split('</body>')[0];
+  await mountHome(document, '?hl=ja');
 }
 afterEach(() => vi.unstubAllGlobals());
 function open(url) {
@@ -46,8 +48,11 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   expect(el('github-directory').hidden).toBe(false);
   expect(el('github-entries').options[0].textContent).toBe('demo.html');
   await el('github-select').onclick();
-  expect(el('workspace').hidden, el('notice').textContent).toBe(false);
-  el('start').click();
+  const card = el('library').lastElementChild;
+  expect(card.querySelector('.lesson-details').textContent).toContain(commit);
+  const hash = card.querySelector('a').hash;
+  document.body.innerHTML = html.split('<body>')[1].split('</body>')[0];
+  await mountPractice(document, '?hl=ja', hash);
   expect(el('code').textContent).toBe(text);
   expect(el('code').querySelector('img')).toBeNull();
   el('entry').dispatchEvent(
@@ -65,11 +70,13 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   expect(records[0].permalink).toBe(pinned);
   expect(JSON.stringify(records)).not.toContain(text);
   request.mockResolvedValue(new Response(null, { status: 404 }));
-  expect(reopen.hash).toBe(`#${records[0].id}`);
+  expect(reopen.hash).toBe(hash);
+  request.mockClear();
   document.body.innerHTML = html.split('<body>')[1].split('</body>')[0];
   await mountPractice(document, '?hl=ja', reopen.hash);
-  expect(el('workspace').hidden).toBe(true);
-  expect(el('notice').textContent).toContain('取得できません');
+  expect(el('workspace').hidden).toBe(false);
+  expect(el('code').textContent).toBe(text);
+  expect(request).not.toHaveBeenCalled();
   expect(await loadHistory()).toEqual(records);
 });
 it('reports an empty pinned folder and a localized rate-limit deadline', async () => {

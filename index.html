@@ -10,33 +10,54 @@
   </head>
   <body>
     <header>
-      <strong>Code<span> / </span>Typing</strong>
-      <button id="theme" type="button"></button>
+      <a id="home-link" href="./index.html" data-page-link
+        ><strong>Code<span> / </span>Typing</strong></a
+      ><button id="theme" type="button"></button>
     </header>
     <main>
       <noscript>Enable JavaScript to practice.</noscript>
       <section aria-labelledby="title">
         <small data-i18n="01 / LOCAL PRACTICE"></small>
-        <h1 id="title" data-i18n="Type your code."></h1>
-        <p data-i18n="Choose a short example or bring your own code."></p>
-        <nav class="actions">
-          <a
-            class="primary"
-            id="lesson-link"
-            href="./lessons.html"
-            data-page-link
-            data-i18n="Lessons"
-          ></a
-          ><a
-            id="create-link"
-            href="./lesson.html#create"
-            data-page-link
-            data-i18n="Create a lesson"
-          ></a>
-        </nav>
+        <h1 id="title" data-i18n="Lessons"></h1>
+        <div id="library"></div>
+      </section>
+      <section id="create" aria-labelledby="source-title">
+        <small data-i18n="02 / ADD A LESSON"></small>
+        <h2 id="source-title" data-i18n="Choose a lesson source"></h2>
+        <p
+          data-i18n="The file name and code are saved in this browser so you can practice again."
+        ></p>
+        <p id="file-hint" data-i18n="Choose a UTF-8 source file (up to 1 MiB)."></p>
+        <label class="file-picker"
+          ><span data-i18n="Choose file"></span
+          ><input id="source" type="file" aria-describedby="file-hint"
+        /></label>
+        <fieldset id="github-controls">
+          <legend data-i18n="Public GitHub source"></legend>
+          <p
+            data-i18n="Your browser contacts GitHub directly. Only the selected file is downloaded."
+          ></p>
+          <form id="github-form">
+            <label for="github-url" data-i18n="Repository URL or commit permalink"></label
+            ><input
+              type="url"
+              id="github-url"
+              required
+              placeholder="https://github.com/owner/repo"
+              autocomplete="off"
+              spellcheck="false"
+            /><button data-i18n="Open GitHub URL"></button>
+          </form>
+          <div id="github-directory" hidden>
+            <label for="github-entries" data-i18n="Files and directories"></label
+            ><select id="github-entries"></select
+            ><button id="github-select" data-i18n="Open selection"></button>
+          </div>
+        </fieldset>
+        <p id="notice" role="status"></p>
       </section>
       <section aria-labelledby="history-title">
-        <small data-i18n="02 / THIS BROWSER"></small>
+        <small data-i18n="03 / THIS BROWSER"></small>
         <h2 id="history-title" data-i18n="Practice history"></h2>
         <p id="totals" role="status"></p>
         <ol id="history"></ol>

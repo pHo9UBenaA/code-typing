@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
+import { registerSource, listSources } from '../../src/data/library.js';
 import { mountHome } from '../../src/ui/home.js';
 import { mountPractice } from '../../src/ui/app.js';
 
@@ -13,12 +14,32 @@ function loadPage(file) {
 beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
 afterEach(() => vi.unstubAllGlobals());
 
+it.each(['index.html', 'lesson.html'])('uses the brand as the only header link on %s', (file) => {
+  loadPage(file);
+  const links = document.querySelectorAll('header a');
+  expect(links).toHaveLength(1);
+  expect(links[0].textContent).toBe('Code / Typing');
+  expect(links[0].getAttribute('href')).toBe('./index.html');
+});
+
+it('keeps source details separate from the practice link and the source picker', async () => {
+  loadPage('index.html');
+  await mountHome(document, '');
+  const card = document.querySelector('.lesson-card');
+  expect(card.querySelector('a').textContent).toContain('JavaScript');
+  const info = card.querySelector('.info');
+  expect(info.closest('a')).toBeNull();
+  expect(el(info.getAttribute('popovertarget')).textContent).toContain('Built-in example');
+  expect(el('create').contains(el('source'))).toBe(true);
+});
+
 it('links to a real lesson document and keeps input on the code surface', async () => {
   loadPage('index.html');
   await mountHome(document, '?hl=ja');
   expect(el('entry')).toBeNull();
-  expect(el('lesson-link').getAttribute('href')).toBe('./lessons.html?hl=ja');
-  expect(el('create-link').getAttribute('href')).toBe('./lesson.html?hl=ja#create');
+  expect(document.querySelector('.lesson-card a').getAttribute('href')).toBe(
+    './lesson.html?hl=ja#example-filter'
+  );
   loadPage('lesson.html');
   await mountPractice(document, '?hl=ja');
   expect(el('history')).toBeNull();
@@ -37,14 +58,18 @@ it('offers light mode on a dark OS and carries an explicit switch into navigatio
   expect(button.getAttribute('aria-label')).toBe('ライトモードに切り替える');
   button.click();
   expect(button.getAttribute('aria-label')).toBe('ダークモードに切り替える');
-  expect(el('create-link').getAttribute('href')).toBe('./lesson.html?hl=ja&theme=light#create');
+  expect(document.querySelector('.lesson-card a').getAttribute('href')).toBe(
+    './lesson.html?hl=ja&theme=light#example-filter'
+  );
 });
 
 it('refreshes cached history on Back, including when storage is unavailable', async () => {
   loadPage('index.html');
   await mountHome(document, '?hl=ja&theme=dark');
   expect(document.documentElement.dataset.theme).toBe('dark');
-  expect(el('lesson-link').getAttribute('href')).toBe('./lessons.html?hl=ja&theme=dark');
+  expect(document.querySelector('.lesson-card a').getAttribute('href')).toBe(
+    './lesson.html?hl=ja&theme=dark#example-filter'
+  );
   const restored = () =>
     window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
   await saveResult({ id: 'x', date: 5, elapsed: 0, inputs: 1, mistakes: 0, corrections: 0 });
@@ -57,15 +82,15 @@ it('refreshes cached history on Back, including when storage is unavailable', as
   await vi.waitFor(() => expect(el('totals').textContent).toContain('履歴を読み込めません'));
 });
 
-it('starts a catalog lesson without a file picker or a network request', async () => {
-  loadPage('lessons.html');
-  await import('../../src/catalog-page.js');
+it('starts a home sample without a file picker or a network request', async () => {
+  loadPage('index.html');
+  await mountHome(document, '');
   const sample = document.querySelector('a[href*="#example-"]');
   expect(sample.pathname).toBe('/lesson.html');
   loadPage('lesson.html');
   vi.stubGlobal('fetch', vi.fn());
   await mountPractice(document, sample.search, sample.hash);
-  expect(el('source-setup').hidden).toBe(true);
+  expect(el('source')).toBeNull();
   expect(el('practice').hidden).toBe(false);
   expect(el('code').textContent.length).toBeGreaterThan(0);
   expect(fetch).not.toHaveBeenCalled();
@@ -74,8 +99,55 @@ it('starts a catalog lesson without a file picker or a network request', async (
 it('can start a new lesson if a history bookmark no longer exists', async () => {
   loadPage('lesson.html');
   await mountPractice(document, '', '#missing');
-  expect(el('notice').textContent).toContain('no longer in local history');
-  expect(el('source-setup').hidden).toBe(false);
+  expect(el('notice').textContent).toContain('no longer saved');
+  expect(el('workspace').hidden).toBe(true);
+});
+
+it('removes only the selected snapshot and keeps its history and pinned reference', async () => {
+  const dir = 'long-folder-name-for-lessons/src';
+  const permalink = `https://github.com/octo/demo/blob/${'b'.repeat(40)}/${dir}/index.js`;
+  const { id } = await registerSource({ text: 'x', name: 'index.js', permalink });
+  await saveResult({
+    id: 'run',
+    fileKey: id,
+    segment: 0,
+    permalink,
+    date: 0,
+    elapsed: 1,
+    inputs: 1,
+    mistakes: 0,
+    corrections: 0,
+  });
+  loadPage('index.html');
+  await mountHome(document, '');
+  const card = el('library').lastElementChild;
+  expect(card.querySelector('a').textContent).toContain('bbbbbbb');
+  expect(card.querySelector('a').textContent).toContain('1 / 1');
+  expect(card.querySelector('[popover]').textContent).toContain(dir);
+  const remove = card.querySelector('[popover] button');
+  vi.stubGlobal('confirm', () => false);
+  await remove.onclick();
+  expect(await listSources()).toHaveLength(1);
+  vi.stubGlobal('confirm', () => true);
+  const db = indexedDB;
+  vi.stubGlobal('indexedDB', undefined);
+  await remove.onclick();
+  expect(el('notice').textContent).toContain('Could not remove');
+  vi.stubGlobal('indexedDB', db);
+  await remove.onclick();
+  expect(await listSources()).toHaveLength(0);
+  expect(el('library').children).toHaveLength(1);
+  expect(el('history').querySelector('a').href).toBe(permalink);
+});
+
+it('never advertises a snapshot after a failed save', async () => {
+  vi.stubGlobal('indexedDB', undefined);
+  loadPage('index.html');
+  await mountHome(document, '');
+  Object.defineProperty(el('source'), 'files', { value: [new File(['x'], 'demo.js')] });
+  await el('source').onchange();
+  expect(el('notice').textContent).toContain('Could not save');
+  expect(el('library').children).toHaveLength(1);
 });
 
 it('does not discard saved results on cancellation or failed deletion', async () => {
