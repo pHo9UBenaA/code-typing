@@ -4,6 +4,8 @@ export default defineConfig({
   base: './',
   build: { rolldownOptions: { input: ['index.html', 'lessons.html', 'lesson.html'] } },
   test: {
+    restoreMocks: true,
+    unstubGlobals: true,
     coverage: {
       provider: 'v8',
       include: ['{src,scripts}/**/*.{js,jsx,mjs,ts,tsx,mts}'],

@@ -14,9 +14,12 @@ git_environment=$(git rev-parse --local-env-vars)
 # Git commands started by snapshot tests must not inherit the original index or Git directory.
 if ! (
   while IFS= read -r variable; do unset "$variable"; done <<< "$git_environment"
-  cd "$snapshot" &&
-    pnpm install --frozen-lockfile &&
-    pnpm run hook:check
+  cd "$snapshot" || exit 1
+  pnpm install --frozen-lockfile || exit 1
+  status=0
+  pnpm run ci || status=1
+  pnpm run test:unit || status=1
+  exit "$status"
 ); then
   status=1
 fi

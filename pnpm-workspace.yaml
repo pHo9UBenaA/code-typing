@@ -8,6 +8,7 @@ blockExoticSubdeps: true
 
 catalog:
   '@mizchi/mutator': 0.5.5
+  '@playwright/test': 1.65.0
   '@vitest/coverage-v8': 5.1.2
   fake-indexeddb: 6.2.8
   fast-check: 4.11.0

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { loadPage } from './load-page.js';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { Window } from 'happy-dom';
 import { IDBFactory } from 'fake-indexeddb';
 import { loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
 import { registerSource, listSources } from '../../src/data/library.js';
@@ -8,11 +9,7 @@ import { mountHome } from '../../src/ui/home.js';
 import { mountPractice } from '../../src/ui/app.js';
 
 const el = (id) => document.getElementById(id);
-function loadPage(file) {
-  document.body.innerHTML = readFileSync(file, 'utf8').split('<body>')[1].split('</body>')[0];
-}
 beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
-afterEach(() => vi.unstubAllGlobals());
 
 it.each(['index.html', 'lesson.html'])('uses the brand as the only header link on %s', (file) => {
   loadPage(file);
@@ -64,7 +61,10 @@ it('offers light mode on a dark OS and carries an explicit switch into navigatio
 });
 
 it('refreshes cached history on Back, including when storage is unavailable', async () => {
-  loadPage('index.html');
+  const window = new Window();
+  const { document } = window;
+  const el = (id) => document.getElementById(id);
+  loadPage('index.html', document);
   await mountHome(document, '?hl=ja&theme=dark');
   expect(document.documentElement.dataset.theme).toBe('dark');
   expect(document.querySelector('.lesson-card a').getAttribute('href')).toBe(
@@ -126,17 +126,17 @@ it('removes only the selected snapshot and keeps its history and pinned referenc
   expect(card.querySelector('[popover]').textContent).toContain(dir);
   const remove = card.querySelector('[popover] button');
   vi.stubGlobal('confirm', () => false);
-  await remove.onclick();
+  remove.click();
   expect(await listSources()).toHaveLength(1);
   vi.stubGlobal('confirm', () => true);
   const db = indexedDB;
   vi.stubGlobal('indexedDB', undefined);
-  await remove.onclick();
-  expect(el('notice').textContent).toContain('Could not remove');
+  remove.click();
+  await vi.waitFor(() => expect(el('notice').textContent).toContain('Could not remove'));
   vi.stubGlobal('indexedDB', db);
-  await remove.onclick();
+  remove.click();
+  await vi.waitFor(() => expect(el('library').children).toHaveLength(1));
   expect(await listSources()).toHaveLength(0);
-  expect(el('library').children).toHaveLength(1);
   expect(el('history').querySelector('a').href).toBe(permalink);
 });
 
@@ -145,8 +145,8 @@ it('never advertises a snapshot after a failed save', async () => {
   loadPage('index.html');
   await mountHome(document, '');
   Object.defineProperty(el('source'), 'files', { value: [new File(['x'], 'demo.js')] });
-  await el('source').onchange();
-  expect(el('notice').textContent).toContain('Could not save');
+  el('source').dispatchEvent(new Event('change'));
+  await vi.waitFor(() => expect(el('notice').textContent).toContain('Could not save'));
   expect(el('library').children).toHaveLength(1);
 });
 
@@ -156,15 +156,15 @@ it('does not discard saved results on cancellation or failed deletion', async ()
   loadPage('index.html');
   await mountHome(document, '');
   vi.stubGlobal('confirm', () => false);
-  await el('clear').onclick();
+  el('clear').click();
   expect(await loadHistory()).toEqual([row]);
   vi.stubGlobal('confirm', () => true);
   const db = indexedDB;
   vi.stubGlobal('indexedDB', undefined);
-  await el('clear').onclick();
-  expect(el('totals').textContent).toBe('Could not clear local history.');
+  el('clear').click();
+  await vi.waitFor(() => expect(el('totals').textContent).toBe('Could not clear local history.'));
   vi.stubGlobal('indexedDB', db);
-  await el('clear').onclick();
+  el('clear').click();
+  await vi.waitFor(() => expect(el('clear').disabled).toBe(true));
   expect(await loadHistory()).toEqual([]);
-  expect(el('clear').disabled).toBe(true);
 });

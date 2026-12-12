@@ -17,7 +17,6 @@ if [[ $# -gt 1 || ${1:-} == -* ]]; then
   exit 2
 fi
 
-# Resolve tools before entering a staged snapshot, which has no installed dependencies.
 bin_directory=$(pnpm bin)
 cd -- "${1:-.}"
 if [[ "$lint_only" == false ]]; then

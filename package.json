@@ -15,16 +15,18 @@
     "check:secrets": "bash scripts/check-secrets.sh",
     "ci": "bash scripts/check-quality.sh",
     "format": "oxfmt",
-    "hook:check": "bash scripts/check-hook.sh",
     "hook:pre-commit": "bash scripts/pre-commit/run.sh",
-    "hook:pre-push": "pnpm run hook:check tracked",
     "lint": "bash scripts/check-quality.sh --fix --lint-only",
     "setup:betterleaks": "bash scripts/install-betterleaks.sh",
     "test": "vitest run --coverage",
-    "test:mutation": "mutator --runner vitest --include scripts/check-dependencies/osv.mts --include 'src/**/*.{ts,tsx,js,jsx,mts,mjs}'"
+    "test:hook": "node --test test/integration/pre-commit.mjs",
+    "test:unit": "vitest run",
+    "test:browser": "playwright test",
+    "test:mutation": "mutator"
   },
   "devDependencies": {
     "@mizchi/mutator": "catalog:",
+    "@playwright/test": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "fake-indexeddb": "catalog:",
     "fast-check": "catalog:",

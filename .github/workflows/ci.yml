@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -34,6 +36,14 @@ jobs:
         with:
           go-version: '1.26'
           cache: false
+      - name: Install workflow lint tools
+        run: |
+          go install github.com/suzuki-shunsuke/ghalint/cmd/ghalint@v1.5.6
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          pipx install zizmor==1.31.1
+      - run: pnpm run check:actions
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: pnpm run setup:betterleaks
       - run: pnpm run check:secrets
       - name: Scan pull request commits for secrets
@@ -44,5 +54,8 @@ jobs:
         run: pnpm run check:secrets history "$BASE_SHA" "$HEAD_SHA"
       - run: pnpm run ci
       - run: pnpm test
-      - run: pnpm build
+      - run: pnpm run test:hook
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm run test:browser
+      - run: pnpm run test:mutation
       - run: pnpm run check:dependencies

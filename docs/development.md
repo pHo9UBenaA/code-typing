@@ -23,19 +23,22 @@ Keep DOM rendering and event handling in `src/ui/`. Put file, storage, and netwo
 
 ## Git hooks
 
-Install Go and the [workflow lint tools](#workflow-lint) before enabling the hooks. The setup command installs Betterleaks in the repository's ignored `.tools/bin/` directory; no `PATH` change is needed.
+Install Go before enabling the pre-commit hook. The setup command installs Betterleaks in the repository's ignored `.tools/bin/` directory; no `PATH` change is needed.
 
 ```sh
 pnpm run setup:betterleaks
 git config --local core.hooksPath .githooks
 ```
 
-Both hooks run secret scanning, formatting and lint checks, tests, dependency audits, workflow lint, and mutation tests. They require network access and GitHub authentication and can take time on the first run.
+Pre-commit scans the staged diff for secrets, then checks formatting, lint, and the Vitest suite in a temporary copy of the index with a frozen install. Unstaged fixes do not mask failures. A cold install needs network access; no GitHub login is required.
 
-- **Pre-commit:** scans the staged diff for secrets and runs the remaining checks in a temporary copy of the Git index with a frozen install.
-- **Pre-push:** checks the working tree, including tracked files for secrets. It does not check out the refs being pushed.
+Run `pnpm run check:secrets` for a standalone tracked-files scan. Disable the hook with `git config --local --unset core.hooksPath`.
 
-Run `pnpm run check:secrets` for a standalone tracked-files scan. Disable the hooks with `git config --local --unset core.hooksPath`.
+## Reproduce CI tests
+
+- **Git integration:** after installing Betterleaks, run `pnpm run test:hook`. It attempts commits in a disposable repository.
+- **Browser:** run `pnpm exec playwright install --only-shell chromium`, then `pnpm run test:browser`. The test builds and serves the production site.
+- **Mutation:** run `pnpm run test:mutation` in the repository root to reuse previous results. CI runs without a mutation cache. A score below 80% or an undetected mutation in lesson input, progress calculation, or Drive synchronization fails the check.
 
 ## Workflow lint
 

@@ -49,6 +49,37 @@ it('resolves each token separately and only returns the account fields needed fo
   ).toThrow('account');
 });
 
+it('accepts zero metrics and a complete case-insensitive UUID, not a string containing one', () => {
+  const id = 'ABCDEFAB-CDEF-4ABC-ABCD-ABCDEFABCDEF';
+  const row = { id, date: 0, inputs: 0, mistakes: 0, corrections: 0, elapsed: 0 };
+  const upload = (values) => prepareDriveUpload(accountA, [{ ...row, ...values }]);
+  expect(upload({}).change.results).toEqual([row]);
+  for (const invalid of [`prefix${id}`, `${id}suffix`, [id]]) {
+    expect(() => upload({ id: invalid })).toThrow('Invalid lesson result ID');
+  }
+  expect(() => upload({ elapsed: -1 })).toThrow('Invalid lesson result metrics');
+});
+
+it('rejects blank accounts even when the stored and queued identities match', () => {
+  expect(() => emptyDriveHistory(' ')).toThrow('Missing Drive account ID');
+  expect(() => prepareDriveUpload({ ...accountA, emailAddress: ' ' }, [])).toThrow(
+    'destination account'
+  );
+  expect(() =>
+    applyDriveChange(' ', { permissionId: ' ' }, { permissionId: ' ', type: 'delete', ids: [] })
+  ).toThrow('Missing Drive account ID');
+  expect(() =>
+    applyDriveChange('A', emptyDriveHistory('B'), prepareDriveUpload(accountA, []).change)
+  ).toThrow('Drive account mismatch');
+});
+
+it('does not strip a pinned reference by replaying a result without its permalink', () => {
+  const pinned = prepareDriveUpload(accountA, [{ ...metrics(first), permalink }]).change;
+  const history = applyDriveChange('A', emptyDriveHistory('A'), pinned);
+  const local = prepareDriveUpload(accountA, [metrics(first)]).change;
+  expect(() => applyDriveChange('A', history, local)).toThrow('Conflicting lesson results');
+});
+
 it('cannot prepare a destination after a missing token, denied lookup or incomplete response', async () => {
   const request = vi
     .fn()
@@ -117,9 +148,11 @@ it('does not resurrect deleted results on stale replay or delete later lessons o
 });
 
 it('merges offline batches in either order and deduplicates a lost acknowledgement', () => {
-  const batch = fc.uniqueArray(fc.uuid({ version: 4 }), { maxLength: 12 });
+  const batches = fc
+    .uniqueArray(fc.uuid({ version: 4 }), { maxLength: 12 })
+    .chain((pool) => fc.tuple(fc.subarray(pool), fc.subarray(pool)));
   fc.assert(
-    fc.property(batch, batch, (left, right) => {
+    fc.property(batches, ([left, right]) => {
       const a = prepareDriveUpload(accountA, left.map(metrics)).change;
       const b = prepareDriveUpload(accountA, right.map(metrics)).change;
       const submit = (changes) => {

@@ -1,0 +1,6 @@
+{
+  "runner": "vitest",
+  "include": ["scripts/check-dependencies/osv.mts", "src/**/*.{ts,tsx,js,jsx,mts,mjs}"],
+  "thresholds": { "break": 80 },
+  "critical": ["src/practice/lesson.js", "src/practice/progress.js", "src/data/drive-sync.js"]
+}

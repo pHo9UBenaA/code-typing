@@ -1,22 +1,17 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { loadPage } from './load-page.js';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { registerSource } from '../../src/data/library.js';
 import { mountHome } from '../../src/ui/home.js';
 import { mountPractice } from '../../src/ui/app.js';
 import { loadHistory } from '../../src/data/indexeddb-history.js';
 
-const html = readFileSync('lesson.html', 'utf8');
 const el = (id) => document.getElementById(id);
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
-  document.body.innerHTML = html.split('<body>')[1].split('</body>')[0];
-});
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
+  loadPage('lesson.html');
 });
 
 async function selectFile(text, name = 'practice.txt') {
@@ -24,9 +19,7 @@ async function selectFile(text, name = 'practice.txt') {
   await mountPractice(document, '', `#${id}`);
 }
 async function openHome() {
-  document.body.innerHTML = readFileSync('index.html', 'utf8')
-    .split('<body>')[1]
-    .split('</body>')[0];
+  loadPage('index.html');
   await mountHome(document, '');
 }
 function type(data, inputType = 'insertText') {
@@ -105,7 +98,7 @@ it('keeps practice available without a database and never turns late input into 
 
 it('ignores a canceled selection and reports an unreadable file without exposing its error', async () => {
   await openHome();
-  await el('source').onchange();
+  el('source').dispatchEvent(new Event('change'));
   expect(el('notice').textContent).toBe('');
   Object.defineProperty(el('source'), 'files', {
     value: [
@@ -117,8 +110,8 @@ it('ignores a canceled selection and reports an unreadable file without exposing
       },
     ],
   });
-  await el('source').onchange();
-  expect(el('notice').textContent).toBe('Could not open this file.');
+  el('source').dispatchEvent(new Event('change'));
+  await vi.waitFor(() => expect(el('notice').textContent).toBe('Could not open this file.'));
   expect(el('library').children).toHaveLength(1);
   expect(el('source').disabled).toBe(false);
 });
@@ -141,9 +134,9 @@ it('resumes the first unfinished segment when a saved lesson is reopened', async
 it('rejects an untypable file before showing the workspace', async () => {
   await openHome();
   Object.defineProperty(el('source'), 'files', { value: [new File([' \t'], 'blank')] });
-  await el('source').onchange();
+  el('source').dispatchEvent(new Event('change'));
+  await vi.waitFor(() => expect(el('notice').textContent).toContain('nothing to type'));
   expect(el('library').children).toHaveLength(1);
-  expect(el('notice').textContent).toContain('nothing to type');
 });
 
 it('highlights wrong edits and lets the learner repeat without advancing progress twice', async () => {
@@ -172,9 +165,9 @@ it('returns to the current input position after checking lesson details', async 
   const button = el('source-info').querySelector('button');
   const panel = el(button.getAttribute('popovertarget'));
   button.focus();
-  panel.ontoggle({ newState: 'open' });
+  panel.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }));
   expect(document.activeElement).toBe(button);
-  panel.ontoggle({ newState: 'closed' });
+  panel.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
   expect(document.activeElement).toBe(el('entry'));
   expect(el('entry').value).toBe('a');
   expect(el('code').querySelector('.cursor').textContent).toBe('b');
