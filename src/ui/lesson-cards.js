@@ -49,6 +49,13 @@ export function lessonDetails(document, source, t, onDelete) {
   return [button, panel];
 }
 
+export function progressLabel(source, records, t) {
+  const completed = new Set(
+    records.filter((row) => row.fileKey === source.id).map((row) => row.segment)
+  ).size;
+  return t('{completed} / {total} segments saved', { completed, total: source.total });
+}
+
 export function lessonCard(document, source, records, { t, pageHref }, onDelete) {
   const card = document.createElement('div');
   card.className = 'lesson-card';
@@ -56,13 +63,10 @@ export function lessonCard(document, source, records, { t, pageHref }, onDelete)
   link.dataset.pageLink = '';
   link.href = pageHref('./lesson.html', `#${source.id}`);
   const { title, origin } = sourceLabels(source, t);
-  const completed = new Set(
-    records.filter((row) => row.fileKey === source.id).map((row) => row.segment)
-  ).size;
   for (const [tag, value] of [
     ['strong', title],
     ['span', origin],
-    ['small', t('{completed} / {total} segments saved', { completed, total: source.total })],
+    ['small', progressLabel(source, records, t)],
   ]) {
     const node = document.createElement(tag);
     node.textContent = value;

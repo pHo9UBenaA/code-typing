@@ -5,7 +5,7 @@ import { configurePage, describe } from './view.js';
 
 import { example, registerSource, listSources, forgetSource } from '../data/library.js';
 import { SourceError } from '../practice/source.js';
-import { lessonCard } from './lesson-cards.js';
+import { lessonCard, progressLabel } from './lesson-cards.js';
 import { bindSourcePicker } from './source-picker.js';
 
 export function mountHome(document, search) {
@@ -37,10 +37,17 @@ export function mountHome(document, search) {
       { name: source.name }
     );
   });
+  const library = el('library');
+  const sample = lessonCard(document, example, [], page, remove);
+  const sampleProgress = sample.querySelector('small');
+  sampleProgress.style.visibility = 'hidden';
+  library.append(sample);
+
   function render(records) {
-    el('library').replaceChildren(
-      ...[example, ...sources].map((source) => lessonCard(document, source, records, page, remove))
-    );
+    sampleProgress.textContent = progressLabel(example, records, t);
+    sampleProgress.style.visibility = '';
+    for (const card of Array.from(library.children).slice(1)) card.remove();
+    library.append(...sources.map((source) => lessonCard(document, source, records, page, remove)));
     const entries = document.createDocumentFragment();
     for (const row of records.toSorted((a, b) => b.date - a.date)) {
       const item = document.createElement('li');
@@ -69,11 +76,10 @@ export function mountHome(document, search) {
   }
   async function refresh() {
     try {
-      const [library, records] = await Promise.all([listSources(), loadHistory()]);
-      sources = library;
+      const [savedSources, records] = await Promise.all([listSources(), loadHistory()]);
+      sources = savedSources;
       render(records);
     } catch {
-      if (!el('library').children.length) render([]);
       el('totals').textContent = t('Local history unavailable. You can still practice.');
     }
   }

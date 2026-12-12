@@ -19,6 +19,16 @@ it.each(['index.html', 'lesson.html'])('uses the brand as the only header link o
   expect(links[0].getAttribute('href')).toBe('./index.html');
 });
 
+it('exposes the built-in lesson before storage returns without replacing its link', async () => {
+  loadPage('index.html');
+  const loading = mountHome(document, '');
+  const sample = document.querySelector('.lesson-card a');
+  expect(sample?.hash).toBe('#example-filter');
+  sample.focus();
+  await loading;
+  expect(document.activeElement).toBe(sample);
+});
+
 it('keeps source details separate from the practice link and the source picker', async () => {
   loadPage('index.html');
   await mountHome(document, '');

@@ -44,8 +44,11 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   await open(repo);
   expect(el('github-directory').hidden).toBe(false);
   expect(el('github-entries').options[0].textContent).toBe('demo.html');
+  el('github-select').focus();
   el('github-select').click();
+  el('github-select').blur();
   await vi.waitFor(() => expect(el('library').children).toHaveLength(2));
+  expect(document.activeElement).toBe(el('github-open'));
   const card = el('library').lastElementChild;
   expect(card.querySelector('.lesson-details').textContent).toContain(commit);
   const hash = card.querySelector('a').hash;
@@ -73,6 +76,42 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   expect(el('code').textContent).toBe(text);
   expect(request).not.toHaveBeenCalled();
   expect(await loadHistory()).toEqual(records);
+});
+it('keeps the selected entry available for retry after a slow failure', async () => {
+  const pending = Promise.withResolvers();
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ sha: commit, tree: { sha: tree } }))
+    .mockResolvedValueOnce(
+      Response.json({
+        sha: tree,
+        truncated: false,
+        tree: [{ type: 'tree', mode: '040000', path: 'src', sha: tree }],
+      })
+    )
+    .mockReturnValueOnce(pending.promise);
+  await mount(request);
+  await open(`${repo}/tree/${commit}`);
+  const selected = el('github-entries').value;
+  expect(selected).toContain('src');
+  el('github-select').focus();
+  el('github-select').click();
+  el('github-select').blur();
+  expect(el('github-controls').disabled).toBe(true);
+  expect(el('github-directory').hidden).toBe(false);
+  expect(el('notice').textContent).toBe('');
+  await vi.waitFor(
+    () => expect(el('github-select').getAttribute('aria-label')).toBe('読み込み中…'),
+    { timeout: 2000 }
+  );
+  pending.resolve(new Response(null, { status: 503 }));
+  await vi.waitFor(() => expect(el('github-controls').disabled).toBe(false));
+  expect(el('github-select').hasAttribute('aria-label')).toBe(false);
+  expect(document.activeElement).toBe(el('github-select'));
+  expect(el('github-entries').value).toBe(selected);
+  expect(el('notice').textContent).not.toBe('');
+  el('github-url').dispatchEvent(new Event('input'));
+  expect(el('github-directory').hidden).toBe(true);
 });
 it('reports an empty pinned folder and a localized rate-limit deadline', async () => {
   const request = vi

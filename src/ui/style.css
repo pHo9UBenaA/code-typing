@@ -64,9 +64,12 @@ small {
 main {
   padding: clamp(0.75rem, 2vw, 1.25rem) 0 2rem;
 }
-section[aria-labelledby='history-title'] {
-  margin-top: 1rem;
-  padding-top: 1rem;
+.home {
+  width: min(calc(100% - 2rem), 54rem);
+}
+.home > section + section {
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--border);
 }
 h1 {
@@ -79,6 +82,7 @@ h3 {
   margin: 0.25rem 0;
   overflow-wrap: anywhere;
 }
+.add-shortcut,
 button,
 select,
 input[type='url'],
@@ -192,8 +196,7 @@ p {
   margin: 0.35rem 0;
 }
 .actions,
-#segment-setup,
-#github-directory:not([hidden]) {
+#segment-setup {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -202,21 +205,76 @@ p {
 main .actions {
   margin-block: 0.5rem;
 }
+.library-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+.library-heading h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.library-heading h1:lang(ja) {
+  position: relative;
+  inset-block-start: 0.0625rem;
+}
+.add-shortcut {
+  text-decoration: none;
+}
+.add-shortcut:hover {
+  text-decoration: underline;
+}
+.section-heading {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.section-heading small {
+  line-height: 1.25;
+}
+.section-heading h2 {
+  font-size: 1.125rem;
+  line-height: 1.4;
+  margin: 0;
+  scroll-margin-top: 1rem;
+}
+.home p {
+  margin: 0;
+}
+.local-source {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+#clear {
+  margin-top: 0.5rem;
+}
+#history:empty {
+  display: none;
+}
+.home #notice:not(:empty) {
+  margin-top: 0.5rem;
+}
 #library {
   display: grid;
-  grid-template-columns: repeat(auto-fill, min(100%, 17rem));
+  margin-top: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   gap: 0.5rem;
 }
-#create {
-  margin-top: 1rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
+#create > :not(.section-heading) {
+  max-inline-size: 42rem;
 }
 .lesson-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
   align-items: center;
-  height: 5.5rem;
+  min-height: 5.5rem;
   line-height: 1.35;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -228,11 +286,11 @@ main .actions {
   height: 100%;
   display: grid;
   align-content: center;
-  padding: 0 0.6rem;
+  padding: 0.5rem 0.75rem;
   color: var(--ink);
   text-decoration: none;
 }
-.lesson-card a > * {
+.lesson-card a > :not(strong) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -280,19 +338,33 @@ fieldset,
   background: var(--surface);
 }
 fieldset {
-  margin: 0.75rem 0;
+  margin: 1rem 0 0;
   min-inline-size: 0;
 }
 legend {
   font-weight: 700;
 }
-#github-form {
+#github-form,
+#github-directory {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.75rem;
 }
-#github-form label {
+#github-controls[aria-busy='true'] button[aria-label] {
+  position: relative;
+  color: transparent;
+}
+#github-controls[aria-busy='true'] button[aria-label]::after {
+  content: attr(aria-label);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+#github-form label,
+#github-directory label {
   grid-column: 1/-1;
 }
 input[type='url'] {
@@ -334,8 +406,12 @@ select {
   max-width: 100%;
 }
 @media (max-width: 36rem) {
-  #github-form {
-    grid-template-columns: 1fr;
+  #github-form,
+  #github-directory {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #github-controls button {
+    justify-self: start;
   }
   header {
     align-items: center;
