@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { createHash } from 'node:crypto';
-import { createGitHubImporter } from '../../src/data/github.js';
+import { createGitHubImporter, isPinnedGitHubFile } from '../../src/data/github.js';
 
 const repo = 'https://github.com/octo/demo';
 const commit = '1'.repeat(40),
@@ -36,13 +36,20 @@ function fixture({
   ]);
   const request = vi.fn(async (url, options) => {
     expect(url.startsWith('https://api.github.com/repos/octo/demo/')).toBe(true);
-    expect(options).toMatchObject({ credentials: 'omit', cache: 'no-store', redirect: 'error' });
+    expect(options).toMatchObject({
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    });
     const route = routes.get(url.slice('https://api.github.com/repos/octo/demo'.length));
     if (route instanceof Response) return route;
     if (Buffer.isBuffer(route)) {
       expect(options.headers.Accept).toContain('raw');
       return new Response(route);
     }
+    expect(options.headers.Accept).toBe('application/vnd.github+json');
+    if (route === undefined) throw new Error(`Unexpected GitHub request: ${url}`);
     return Response.json(route);
   });
   return { request, routes, open: createGitHubImporter(request), file };
@@ -51,6 +58,7 @@ function fixture({
 it('pins the default tip and navigates trees without fetching unselected source', async () => {
   const { open, routes, request } = fixture();
   const directory = await open(repo);
+  expect(directory).toMatchObject({ type: 'directory', permalink: `${repo}/tree/${commit}` });
   expect(directory.entries).toEqual([{ name: 'src/', url: `${repo}/tree/${commit}/src` }]);
   routes.delete('/commits?per_page=1');
   const nested = await open(directory.entries[0].url);
@@ -111,6 +119,10 @@ it('makes no requests for arbitrary non-GitHub URLs or mutable file refs', async
     })
   );
   for (const url of [
+    'https://github.com/../demo',
+    'https://github.com/octo/.',
+    `${repo}/tree/${commit}/%`,
+    `${repo}/tree/${commit}/%2E%2E`,
     `${repo}/blob/feature/ui/a.js`,
     `${repo}/blob/${commit}`,
     `${repo}/blob/${commit}/a%2Fb`,
@@ -119,6 +131,85 @@ it('makes no requests for arbitrary non-GitHub URLs or mutable file refs', async
     await expect(open(url)).rejects.toThrow();
   expect(request).not.toHaveBeenCalled();
 });
+it('recognizes canonical pinned history links across generated filenames', () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.constantFrom('a', '猫', ' ', '%', '#', '?', '🐈'), { minLength: 1 }),
+      (chars) => {
+        const path = chars.join('');
+        const link = `${repo}/blob/${commit}/${encodeURIComponent(path)}`;
+        expect(isPinnedGitHubFile(link)).toBe(true);
+        for (const other of [
+          link + '#L1',
+          link.replace('/blob/', '/tree/'),
+          link.replace(commit, 'main'),
+          null,
+        ])
+          expect(isPinnedGitHubFile(other)).toBe(false);
+      }
+    )
+  );
+});
+
+it('lists zero-byte files but omits malformed entries without discarding valid siblings', async () => {
+  const { open, routes, file } = fixture({ bytes: Buffer.alloc(0) });
+  const invalid = [
+    { path: null },
+    { path: '' },
+    { path: '.' },
+    { path: '..' },
+    { path: 'one/two' },
+    { sha: 'missing' },
+    { type: 'commit' },
+    { type: 'tree' },
+    { size: -1 },
+    { size: 0.5 },
+  ];
+  routes.set(`/git/trees/${sub}`, {
+    sha: sub,
+    truncated: false,
+    tree: [...invalid.map((change) => ({ ...file, ...change })), file],
+  });
+  expect((await open(`${repo}/tree/${commit}/src`)).entries).toEqual([
+    { name: file.path, url: fileUrl },
+  ]);
+});
+
+it('rejects an incomplete commit or mismatched tree without treating it as an empty directory', async () => {
+  const { open, routes } = fixture();
+  routes.set(`/git/trees/${root}`, { sha: sub, truncated: false, tree: [] });
+  await expect(open(repo)).rejects.toThrow('complete, verifiable tree');
+  for (const response of [
+    [],
+    [{}],
+    [{ sha: commit, commit: {} }],
+    [{ sha: 'bad', commit: { tree: { sha: root } } }],
+  ]) {
+    routes.set('/commits?per_page=1', response);
+    await expect(open(repo)).rejects.toThrow('verify the requested commit');
+  }
+});
+
+it('honors a later primary reset rather than the shorter retry delay', async () => {
+  let now = 1000;
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(null, {
+        status: 403,
+        headers: { 'retry-after': '2', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '120' },
+      })
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  const open = createGitHubImporter(request, () => now);
+  await expect(open(repo)).rejects.toMatchObject({ retryAt: 120000 });
+  now = 119999;
+  await expect(open(repo)).rejects.toMatchObject({ retryAt: 120000 });
+  expect(request).toHaveBeenCalledTimes(1);
+  now++;
+  await expect(open(repo)).rejects.toThrow('unavailable');
+});
+
 it('distinguishes secondary rate limits from access denied', async () => {
   const request = vi
     .fn()

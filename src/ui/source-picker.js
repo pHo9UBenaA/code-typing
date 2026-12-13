@@ -50,12 +50,7 @@ export function bindSourcePicker(document, { language, t }, register) {
   }
   async function openSource(url) {
     const source = await openGitHub(url);
-    el('github-url').value = source.permalink;
-    if (source.type === 'file') {
-      await register(source);
-      el('github-directory').hidden = true;
-      return;
-    }
+    if (source.type === 'file') return register(source);
     const options = source.entries.map((entry) => {
       const option = document.createElement('option');
       option.value = entry.url;
