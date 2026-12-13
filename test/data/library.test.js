@@ -18,6 +18,36 @@ it('preserves existing results when adding the snapshot store to an older profil
   expect(await loadHistory()).toEqual([{ id: 'legacy' }]);
 });
 
+it.each([
+  [undefined, 'v2:0c48a65fe0a19b39e7fd6a3b87a5850963f6f610ac717573ea822abd92748f27'],
+  [
+    `https://github.com/octo/demo/blob/${'1'.repeat(40)}/hello.txt`,
+    'v2:93479bc18b484ce94cf1d5a0b92acedc52080c082dd8bcb541cabe156dd5d120',
+  ],
+])(
+  'reimporting a v2 lesson preserves existing bookmarks and checkpoints',
+  async (permalink, savedKey) => {
+    const result = await registerSource({ name: 'hello.txt', text: 'hello', permalink });
+    expect(result.id).toBe(savedKey);
+    expect(await getSource(savedKey)).toEqual(result);
+  }
+);
+
+it('reuses a local snapshot only for the same name and text, independently of GitHub files', async () => {
+  const source = { name: 'index.js', text: 'x' };
+  const { id } = await registerSource(source);
+  expect((await registerSource(source)).id).toBe(id);
+  const ids = await Promise.all(
+    [
+      { ...source, name: 'other.js' },
+      { ...source, text: 'y' },
+      { ...source, permalink: `https://github.com/example/demo/blob/${'f'.repeat(40)}/index.js` },
+    ].map(async (input) => (await registerSource(input)).id)
+  );
+  expect(new Set([id, ...ids]).size).toBe(4);
+  expect(await listSources()).toHaveLength(4);
+});
+
 it('stores snapshots before practice and isolates files and revisions with identical text', async () => {
   const repo = 'https://github.com/example/demo/blob/';
   const url = (rev, path) => `${repo}${rev.repeat(40)}/${path}`;

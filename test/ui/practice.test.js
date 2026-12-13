@@ -5,6 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { registerSource } from '../../src/data/library.js';
 import { mountHome } from '../../src/ui/home.js';
 import { mountPractice } from '../../src/ui/app.js';
+import * as historyStore from '../../src/data/indexeddb-history.js';
 import { loadHistory } from '../../src/data/indexeddb-history.js';
 
 const el = (id) => document.getElementById(id);
@@ -81,6 +82,7 @@ it('restores the accepted text after a non-cancelable edit and blocks clipboard 
     new InputEvent('input', { inputType: 'insertReplacementText', data: 'replaced' })
   );
   expect(field.value).toBe('a');
+  expect([field.selectionStart, field.selectionEnd]).toEqual([1, 1]);
   expect((await loadHistory()).length).toBe(0);
 });
 
@@ -123,12 +125,69 @@ it('resumes the first unfinished segment when a saved lesson is reopened', async
   type(lines);
   await vi.waitFor(() => expect(el('progress').textContent).toBe('1 / 2 segments saved'));
   el('next').click();
+  expect(el('code').textContent).toBe('y');
   type('z');
   el('stop').click();
   await selectFile(lines + 'y');
   expect(el('entry').value).toBe('');
   expect(el('code').textContent).toBe('y');
-  expect((await loadHistory()).length).toBe(1);
+  expect(await loadHistory()).toHaveLength(1);
+  el('stop').click();
+  el('segment').selectedIndex = 0;
+  expect(el('resume').hidden).toBe(false);
+  el('resume').click();
+  expect(el('active-segment').textContent).toBe('2/2 · lines 21–21');
+  expect(el('tab').hidden).toBe(true);
+});
+
+it('offers the built-in lesson if storage is unavailable but does not pretend a saved file loaded', async () => {
+  vi.stubGlobal('indexedDB', undefined);
+  await mountPractice(document, '', '#example-filter');
+  expect(el('storage-notice').textContent).toBe(
+    'Local history unavailable. You can still practice.'
+  );
+  expect(document.activeElement).toBe(el('entry'));
+  loadPage('lesson.html');
+  await mountPractice(document, '', '#missing');
+  expect(el('workspace').hidden).toBe(true);
+  expect(el('notice').textContent).toBe('Could not load saved lessons.');
+});
+
+it('does not mark a newer, failed attempt as saved when an earlier attempt succeeds late', async () => {
+  await selectFile('x');
+  const first = Promise.withResolvers();
+  const save = vi
+    .spyOn(historyStore, 'saveResult')
+    .mockImplementationOnce(() => first.promise)
+    .mockRejectedValueOnce(new Error('second attempt failed'));
+  type('x');
+  el('finish').click();
+  el('start').click();
+  type('x');
+  await vi.waitFor(() => expect(el('retry').hidden).toBe(false));
+  const record = save.mock.calls[0][0];
+  vi.spyOn(historyStore, 'loadHistory').mockResolvedValue([record]);
+  first.resolve();
+  await vi.waitFor(() => expect(el('progress').textContent).toBe('1 / 1 segments saved'));
+  expect(el('saved').textContent).toBe('Not saved. Local history was not updated.');
+  expect(el('retry').hidden).toBe(false);
+});
+
+it('does not overwrite the latest result when an earlier save fails late', async () => {
+  await selectFile('x');
+  const first = Promise.withResolvers();
+  vi.spyOn(historyStore, 'saveResult').mockImplementationOnce(() => first.promise);
+  type('x');
+  expect(el('saved').textContent).toBe('Saving…');
+  el('finish').click();
+  el('start').click();
+  type('x');
+  await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
+  first.reject(new Error('first attempt failed late'));
+  await first.promise.catch(() => {});
+  expect(el('saved').textContent).toBe('Saved in this browser.');
+  expect(el('retry').hidden).toBe(true);
+  expect(await loadHistory()).toHaveLength(1);
 });
 
 it('rejects an untypable file before showing the workspace', async () => {
@@ -167,6 +226,10 @@ it('returns to the current input position after checking lesson details', async 
   button.focus();
   panel.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }));
   expect(document.activeElement).toBe(button);
+  el('theme').focus();
+  panel.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
+  expect(document.activeElement).toBe(el('theme'));
+  button.focus();
   panel.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
   expect(document.activeElement).toBe(el('entry'));
   expect(el('entry').value).toBe('a');
@@ -188,6 +251,10 @@ it('moves the inline cursor forward on input and backward on correction', async 
 it('saves elapsed milliseconds from the first counted input to completion', async () => {
   await selectFile('ab');
   el('start').click();
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    matches: query === '(prefers-reduced-motion: reduce)',
+  }));
+  const scroll = vi.spyOn(el('outcome'), 'scrollIntoView');
   const clock = vi.spyOn(performance, 'now').mockReturnValue(100);
   type('a');
   clock.mockReturnValue(350);
@@ -195,6 +262,7 @@ it('saves elapsed milliseconds from the first counted input to completion', asyn
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
   expect(await loadHistory()).toMatchObject([{ elapsed: 250 }]);
   expect(el('wpm').textContent).toBe('96');
+  expect(scroll).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
   expect(el('practice').hidden).toBe(false);
   expect(el('entry').hidden).toBe(true);
   expect(document.activeElement).toBe(el('outcome'));
@@ -203,7 +271,9 @@ it('saves elapsed milliseconds from the first counted input to completion', asyn
 it('counts an IME commit once and accepts the next ordinary input', async () => {
   await selectFile('猫a');
   el('start').click();
+  type(null);
   el('entry').dispatchEvent(new Event('compositionstart'));
+  el('entry').dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: 'ね' }));
   el('entry').dispatchEvent(Object.assign(new Event('compositionupdate'), { data: 'ねこ' }));
   expect(el('code').querySelector('.cursor').dataset.preedit).toBe('ねこ');
   type('interim');
@@ -211,6 +281,7 @@ it('counts an IME commit once and accepts the next ordinary input', async () => 
   el('entry').dispatchEvent(Object.assign(new Event('compositionend'), { data: '猫' }));
   expect(el('entry').value).toBe('猫');
   type('a');
+  el('entry').dispatchEvent(new Event('compositionend'));
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
   expect(await loadHistory()).toMatchObject([{ inputs: 2, mistakes: 0, corrections: 0 }]);
 });

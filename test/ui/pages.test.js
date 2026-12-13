@@ -34,10 +34,66 @@ it('keeps source details separate from the practice link and the source picker',
   await mountHome(document, '');
   const card = document.querySelector('.lesson-card');
   expect(card.querySelector('a').textContent).toContain('JavaScript');
+  expect(card.querySelector('a strong').textContent).toBe('Filter an array');
+  expect(card.querySelector('a small').textContent).toBe('0 / 1 segments saved');
+  expect(card.querySelector('[popover] button')).toBeNull();
   const info = card.querySelector('.info');
+  expect(info.getAttribute('aria-label')).toBe('Details: Filter an array');
   expect(info.closest('a')).toBeNull();
   expect(el(info.getAttribute('popovertarget')).textContent).toContain('Built-in example');
   expect(el('create').contains(el('source'))).toBe(true);
+});
+
+it.each([
+  ['', 'bbbbbbb · octo/demo'],
+  ['src utils', 'bbbbbbb · src utils · octo/demo'],
+  ['src/utils', 'bbbbbbb · src/utils · octo/demo'],
+  ['12345678901234567890', 'bbbbbbb · 12345678901234567890 · octo/demo'],
+  ['123456789012345678901', 'bbbbbbb · …3456789012345678901 · octo/demo'],
+])(
+  'disambiguates pinned cards in %j without shortening their details',
+  async (directory, origin) => {
+    const revision = 'b'.repeat(40);
+    const path = [...(directory ? [directory] : []), 'index.js'].join('/');
+    await registerSource({
+      name: 'index.js',
+      text: 'x',
+      permalink: `https://github.com/octo/demo/blob/${revision}/${encodeURI(path)}`,
+    });
+    loadPage('index.html');
+    await mountHome(document, '');
+    const card = el('library').lastElementChild;
+    expect(card.querySelector('a span').textContent).toBe(origin);
+    expect(card.querySelector('[popover] p').textContent).toBe(`octo/demo\n${path}\n${revision}`);
+    expect(card.querySelector('[popover] button').textContent).toBe('Remove lesson');
+  }
+);
+
+it('names a local source and excludes other files and repeated attempts from card progress', async () => {
+  const { id } = await registerSource({ name: 'index.js', text: 'x\n'.repeat(40) + 'x' });
+  for (const [key, fileKey, segment] of [
+    ['a', id, 0],
+    ['b', id, 1],
+    ['c', id, 1],
+    ['d', 'other', 2],
+  ]) {
+    await saveResult({
+      id: key,
+      fileKey,
+      segment,
+      date: 0,
+      elapsed: 100,
+      inputs: 1,
+      corrections: 0,
+      mistakes: 0,
+    });
+  }
+  loadPage('index.html');
+  await mountHome(document, '');
+  const card = el('library').lastElementChild;
+  expect(card.querySelector('a span').textContent).toBe(`Local file · ${id.slice(3, 10)}`);
+  expect(card.querySelector('[popover] p').textContent).toBe('Local file: index.js');
+  expect(card.querySelector('a small').textContent).toBe('2 / 3 segments saved');
 });
 
 it('links to a real lesson document and keeps input on the code surface', async () => {
@@ -48,7 +104,8 @@ it('links to a real lesson document and keeps input on the code surface', async 
     './lesson.html?hl=ja#example-filter'
   );
   loadPage('lesson.html');
-  await mountPractice(document, '?hl=ja');
+  await mountPractice(document, '?hl=ja', '#example-filter');
+  expect(el('workspace').hidden).toBe(false);
   expect(el('history')).toBeNull();
   expect(el('home-link').getAttribute('href')).toBe('./index.html?hl=ja');
   expect(el('code').parentElement).toBe(el('entry').parentElement);
@@ -158,6 +215,21 @@ it('never advertises a snapshot after a failed save', async () => {
   el('source').dispatchEvent(new Event('change'));
   await vi.waitFor(() => expect(el('notice').textContent).toContain('Could not save'));
   expect(el('library').children).toHaveLength(1);
+});
+
+it('orders history by practice time rather than database key', async () => {
+  for (const [id, date, inputs] of [
+    ['a', 2000, 2],
+    ['b', 1000, 1],
+    ['c', 3000, 3],
+  ]) {
+    await saveResult({ id, date, inputs, elapsed: 1000, mistakes: 0, corrections: 0 });
+  }
+  loadPage('index.html');
+  await mountHome(document, '');
+  expect(
+    Array.from(el('history').children, (item) => item.textContent.match(/Inputs: (\d+)/)?.[1])
+  ).toEqual(['3', '2', '1']);
 });
 
 it('does not discard saved results on cancellation or failed deletion', async () => {

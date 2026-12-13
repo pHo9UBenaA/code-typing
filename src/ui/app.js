@@ -151,7 +151,13 @@ export async function mountPractice(document, search, hash = '') {
     el('filename').textContent = source === example ? t(source.name) : source.name;
     const [info, panel] = lessonDetails(document, source, t);
     panel.ontoggle = ({ newState }) => {
-      if (newState === 'closed' && document.activeElement === info && lesson && !lesson.complete) {
+      const focus = document.activeElement;
+      if (
+        newState === 'closed' &&
+        (focus === info || focus === document.body) &&
+        lesson &&
+        !lesson.complete
+      ) {
         field.focus({ preventScroll: true });
       }
     };

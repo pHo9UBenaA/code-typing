@@ -146,7 +146,7 @@ it('bounds repeated and endlessly changing pagination tokens', async () => {
 });
 
 it('queries every unique package once in bounded batches for generated dependency lists', async () => {
-  const versions = fc.uniqueArray(fc.nat({ max: 1000 }), { minLength: 101, maxLength: 120 });
+  const versions = fc.uniqueArray(fc.nat({ max: 1000 }), { minLength: 1, maxLength: 200 });
   await fc.assert(
     fc.asyncProperty(versions, async (numbers) => {
       const dependencies = Object.fromEntries(
@@ -159,7 +159,9 @@ it('queries every unique package once in bounded batches for generated dependenc
         );
       await expect(auditDependencies([{ dependencies }], fetch)).resolves.toEqual([]);
       const batches = fetch.mock.calls.map(([, options]) => queryBody(options).queries);
-      expect(batches.map((batch) => batch.length)).toEqual([100, numbers.length - 100]);
+      expect(batches.map((batch) => batch.length)).toEqual(
+        numbers.length <= 100 ? [numbers.length] : [100, numbers.length - 100]
+      );
       expect(
         batches
           .flat()
@@ -167,40 +169,50 @@ it('queries every unique package once in bounded batches for generated dependenc
           .toSorted()
       ).toEqual(Object.keys(dependencies).toSorted());
     }),
-    { seed: 412, numRuns: 20 }
+    {
+      examples: [1, 99, 100, 101, 200].map(
+        (length) => [Array.from({ length }, (_, index) => index)] as [number[]]
+      ),
+      numRuns: 20,
+    }
   );
 });
 
 it('does not send generated malformed JSON dependency entries to OSV', async () => {
   await fc.assert(
     fc.asyncProperty(
-      fc.oneof(fc.jsonValue(), fc.constantFrom(null, false, [], {})),
+      fc.oneof(
+        fc.integer(),
+        fc.boolean(),
+        fc.array(fc.jsonValue()),
+        fc.dictionary(fc.string(), fc.jsonValue())
+      ),
       async (value) => {
-        const fetch = vi.fn<typeof globalThis.fetch>();
-        const input = [
-          {
-            dependencies: {
-              example: {
-                from: `https://registry.invalid/${JSON.stringify(value)}`,
-                version: '1.0.0',
-              },
-            },
-          },
-        ];
-        await expect(auditDependencies(input, fetch)).rejects.toThrow('Unsupported locked package');
-        expect(fetch).not.toHaveBeenCalled();
+        const request = vi.fn<typeof globalThis.fetch>();
+        for (const entry of [
+          { from: value, version: '1.0.0' },
+          { from: 'example', version: value },
+        ]) {
+          await expect(
+            auditDependencies([{ dependencies: { example: entry } }], request)
+          ).rejects.toThrow('Unsupported locked package');
+        }
+        expect(request).not.toHaveBeenCalled();
       }
-    ),
-    { seed: 413, numRuns: 100 }
+    )
   );
 });
 
 it('does not treat malformed OSV result entries as an empty finding list', async () => {
   await fc.assert(
-    fc.asyncProperty(fc.jsonValue(), async (value) => {
-      const fetch = async () => Response.json({ results: [{ error: value }] });
-      await expect(auditDependencies(locked, fetch)).rejects.toThrow('Unexpected OSV query result');
-    }),
-    { seed: 414, numRuns: 100 }
+    fc.asyncProperty(
+      fc.jsonValue().filter((value) => typeof value !== 'string'),
+      async (id) => {
+        const request = async () => Response.json({ results: [{ vulns: [{ id }] }] });
+        await expect(auditDependencies(locked, request)).rejects.toThrow(
+          'Missing OSV vulnerability ID'
+        );
+      }
+    )
   );
 });

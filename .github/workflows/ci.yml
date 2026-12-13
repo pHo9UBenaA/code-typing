@@ -55,7 +55,7 @@ jobs:
       - run: pnpm run ci
       - run: pnpm test
       - run: pnpm run test:hook
-      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm exec playwright install --with-deps --only-shell chromium firefox webkit
       - run: pnpm run test:browser
       - run: pnpm run test:mutation
       - run: pnpm run check:dependencies
