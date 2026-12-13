@@ -6,7 +6,11 @@ function openHistory() {
       request.result.createObjectStore('sources', { keyPath: 'id' });
     };
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('Close other practice tabs and retry.'));
+    request.onblocked = () => {
+      // Rejecting cannot cancel an open request; nobody will own its eventual connection.
+      request.onsuccess = () => request.result.close();
+      reject(new Error('Close other practice tabs and retry.'));
+    };
     request.onsuccess = () => resolve(request.result);
   });
 }
