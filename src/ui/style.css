@@ -418,6 +418,22 @@ select {
     gap: 0.4rem;
   }
 }
+#practice-options {
+  flex-basis: 100%;
+  margin: 0;
+}
+#practice-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-end: 1rem;
+}
+#options-notice:empty {
+  display: none;
+}
+#totals {
+  white-space: pre-line;
+}
 #history {
   max-height: 20rem;
   overflow: auto;

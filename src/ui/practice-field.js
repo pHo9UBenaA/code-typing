@@ -40,14 +40,20 @@ export function showSegment(node, segment) {
   const document = node.ownerDocument;
   const fragment = document.createDocumentFragment();
   const characters = [];
-  for (const { prefix, body } of segment.lines) {
+  for (const { prefix, body, runs = [{ text: body }] } of segment.lines) {
     fragment.append(prefix);
-    for (const char of body) {
-      const span = document.createElement('span');
-      span.textContent = char;
-      if (char === '\n') span.dataset.newline = '';
-      fragment.append(span);
-      characters.push(span);
+    for (const run of runs) {
+      if (run.skipped) {
+        fragment.append(run.text);
+        continue;
+      }
+      for (const char of run.text) {
+        const span = document.createElement('span');
+        span.textContent = char;
+        if (char === '\n') span.dataset.newline = '';
+        fragment.append(span);
+        characters.push(span);
+      }
     }
   }
   const overflow = document.createElement('span');

@@ -3,6 +3,9 @@ packages:
 
 allowBuilds:
   esbuild: true
+  tree-sitter-javascript: false
+  tree-sitter-python: false
+  tree-sitter-typescript: false
 
 blockExoticSubdeps: true
 
@@ -15,6 +18,10 @@ catalog:
   happy-dom: 21.0.4
   oxfmt: 0.81.0
   oxlint: 1.96.0
+  tree-sitter-javascript: 0.25.0
+  tree-sitter-python: 0.25.0
+  tree-sitter-typescript: 0.23.2
+  web-tree-sitter: 0.27.2
   vite: 8.4.0
   vitest: 5.1.2
 

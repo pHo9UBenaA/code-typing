@@ -1,4 +1,5 @@
-import { splitSource } from '../practice/source.js';
+import { lessonLanguage, modeLabel } from '../practice/options.js';
+import { bindLessonOptions } from './lesson-options.js';
 import { editLesson, newLesson } from '../practice/lesson.js';
 import { fileProgress, wordsPerMinute } from '../practice/progress.js';
 import { example, getSource } from '../data/library.js';
@@ -14,14 +15,23 @@ export async function mountPractice(document, search, hash = '') {
   const field = el('entry');
   let segments = [];
   let fileKey;
+  let mode;
   let permalink;
   let records = [];
   let lesson;
   let highlight;
   let result;
 
+  function currentProgress() {
+    return fileProgress(
+      records.filter((row) => row.mode === mode),
+      fileKey,
+      segments
+    );
+  }
+
   function renderProgress() {
-    const { completed, firstUnfinished } = fileProgress(records, fileKey, segments);
+    const { completed, firstUnfinished } = currentProgress();
     el('progress').textContent = t('{completed} / {total} segments saved', {
       completed,
       total: segments.length,
@@ -60,7 +70,8 @@ export async function mountPractice(document, search, hash = '') {
     el('segment-setup').hidden = true;
     el('practice').hidden = field.hidden = el('practice-actions').hidden = false;
     el('tab').hidden = !segment.target.includes('\t');
-    el('active-segment').textContent = selector.options[index].textContent;
+    const label = selector.options[index].textContent;
+    el('active-segment').textContent = mode ? `${label} · ${t(modeLabel(mode))}` : label;
     field.focus();
   }
 
@@ -96,6 +107,7 @@ export async function mountPractice(document, search, hash = '') {
       id: crypto.randomUUID(),
       date: Date.now(),
       fileKey,
+      ...(mode ? { mode } : {}),
       ...(permalink ? { permalink } : {}),
       segment: index,
       elapsed: now - started,
@@ -145,7 +157,6 @@ export async function mountPractice(document, search, hash = '') {
       );
       return;
     }
-    segments = splitSource(source.text).filter((segment) => segment.target);
     fileKey = source.id;
     permalink = source.permalink;
     el('filename').textContent = source === example ? t(source.name) : source.name;
@@ -162,10 +173,22 @@ export async function mountPractice(document, search, hash = '') {
       }
     };
     el('source-info').replaceChildren(info, panel);
-    selector.replaceChildren(segmentOptions(document, segments, t));
+    bindLessonOptions(document, {
+      text: source.text,
+      language: source === example ? 'javascript' : lessonLanguage(source.name),
+      t,
+      configure(allSegments, selectedMode) {
+        segments = allSegments.filter((segment) => segment.target);
+        mode = selectedMode;
+        selector.replaceChildren(segmentOptions(document, segments, t));
+        selector.disabled = el('start').disabled = el('progress').hidden = !segments.length;
+        selector.selectedIndex = Math.max(0, currentProgress().firstUnfinished);
+        renderProgress();
+      },
+    });
     await refreshHistory();
     el('workspace').hidden = false;
-    start(Math.max(0, fileProgress(records, fileKey, segments).firstUnfinished));
+    start(Math.max(0, currentProgress().firstUnfinished));
   } catch {
     el('notice').textContent = t('Could not load saved lessons.');
   }

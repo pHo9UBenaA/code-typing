@@ -188,16 +188,41 @@ catalogs:
     oxlint:
       specifier: 1.96.0
       version: 1.96.0
+    tree-sitter-javascript:
+      specifier: 0.25.0
+      version: 0.25.0
+    tree-sitter-python:
+      specifier: 0.25.0
+      version: 0.25.0
+    tree-sitter-typescript:
+      specifier: 0.23.2
+      version: 0.23.2
     vite:
       specifier: 8.4.0
       version: 8.4.0
     vitest:
       specifier: 5.1.2
       version: 5.1.2
+    web-tree-sitter:
+      specifier: 0.27.2
+      version: 0.27.2
 
 importers:
 
   .:
+    dependencies:
+      tree-sitter-javascript:
+        specifier: 'catalog:'
+        version: 0.25.0
+      tree-sitter-python:
+        specifier: 'catalog:'
+        version: 0.25.0
+      tree-sitter-typescript:
+        specifier: 'catalog:'
+        version: 0.23.2
+      web-tree-sitter:
+        specifier: 'catalog:'
+        version: 0.27.2
     devDependencies:
       '@mizchi/mutator':
         specifier: 'catalog:'
@@ -1007,6 +1032,14 @@ packages:
     cpu: [x64, arm64]
     os: [win32]
 
+  node-addon-api@8.9.2:
+    resolution: {integrity: sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg==}
+    engines: {node: ^18 || ^20 || >= 21}
+
+  node-gyp-build@4.8.4:
+    resolution: {integrity: sha512-LA4ZjwlnUblHVgq0oBF3Jl/6h/Nvs5fzBLwdEF4nuxnFdsfajde4WfxtJr3CaiH+F6ewcIB/q4jQ4UzPyid+CQ==}
+    hasBin: true
+
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
@@ -1104,6 +1137,38 @@ packages:
     resolution: {integrity: sha512-LgO3D9yZJjApUiuUfl9iFAwrtaX4+lok3wJIqttGoKCHlWUqHqbQpnxCf82L8FjgKsh4iGo78hqJwgL8F6To2A==}
     engines: {node: '>=14.0.0'}
 
+  tree-sitter-javascript@0.23.1:
+    resolution: {integrity: sha512-/bnhbrTD9frUYHQTiYnPcxyHORIw157ERBa6dqzaKxvR/x3PC4Yzd+D1pZIMS6zNg2v3a8BZ0oK7jHqsQo9fWA==}
+    peerDependencies:
+      tree-sitter: ^0.21.1
+    peerDependenciesMeta:
+      tree-sitter:
+        optional: true
+
+  tree-sitter-javascript@0.25.0:
+    resolution: {integrity: sha512-1fCbmzAskZkxcZzN41sFZ2br2iqTYP3tKls1b/HKGNPQUVOpsUxpmGxdN/wMqAk3jYZnYBR1dd/y/0avMeU7dw==}
+    peerDependencies:
+      tree-sitter: ^0.25.0
+    peerDependenciesMeta:
+      tree-sitter:
+        optional: true
+
+  tree-sitter-python@0.25.0:
+    resolution: {integrity: sha512-eCmJx6zQa35GxaCtQD+wXHOhYqBxEL+bp71W/s3fcDMu06MrtzkVXR437dRrCrbrDbyLuUDJpAgycs7ncngLXw==}
+    peerDependencies:
+      tree-sitter: ^0.25.0
+    peerDependenciesMeta:
+      tree-sitter:
+        optional: true
+
+  tree-sitter-typescript@0.23.2:
+    resolution: {integrity: sha512-e04JUUKxTT53/x3Uq1zIL45DoYKVfHH4CZqwgZhPg5qYROl5nQjV+85ruFzFGZxu+QeFVbRTPDRnqL9UbU4VeA==}
+    peerDependencies:
+      tree-sitter: ^0.21.0
+    peerDependenciesMeta:
+      tree-sitter:
+        optional: true
+
   typescript@6.0.3:
     resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
     engines: {node: '>=14.17'}
@@ -1195,6 +1260,9 @@ packages:
         optional: true
       jsdom:
         optional: true
+
+  web-tree-sitter@0.27.2:
+    resolution: {integrity: sha512-ZRo86GKI4aOSBAqOrPmCtriExI3xIzu1sNw/V6v3b4QGxrEmO19FGwbMNdyhw3MJLAZIw0xAV0oSpqX361eAyQ==}
 
   whatwg-mimetype@3.0.0:
     resolution: {integrity: sha512-nt+N2dzIutVRxARx1nghPKGv1xHikU7HKdfafKkLNLindmPU/ch3U31NOCGGA/dmPcmb1VlofO0vnKAcsm0o/Q==}
@@ -1710,6 +1778,10 @@ snapshots:
   napi-windows-process-start-time@0.1.0:
     optional: true
 
+  node-addon-api@8.9.2: {}
+
+  node-gyp-build@4.8.4: {}
+
   obug@3.0.0: {}
 
   oxc-parser@0.159.0:
@@ -1841,6 +1913,27 @@ snapshots:
 
   tinyrainbow@3.2.0: {}
 
+  tree-sitter-javascript@0.23.1:
+    dependencies:
+      node-addon-api: 8.9.2
+      node-gyp-build: 4.8.4
+
+  tree-sitter-javascript@0.25.0:
+    dependencies:
+      node-addon-api: 8.9.2
+      node-gyp-build: 4.8.4
+
+  tree-sitter-python@0.25.0:
+    dependencies:
+      node-addon-api: 8.9.2
+      node-gyp-build: 4.8.4
+
+  tree-sitter-typescript@0.23.2:
+    dependencies:
+      node-addon-api: 8.9.2
+      node-gyp-build: 4.8.4
+      tree-sitter-javascript: 0.23.1
+
   typescript@6.0.3: {}
 
   undici-types@8.9.0: {}
@@ -1880,6 +1973,8 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
+  web-tree-sitter@0.27.2: {}
+
   whatwg-mimetype@3.0.0: {}
 
   why-is-node-running@3.2.1: {}
@@ -1895,5 +1990,9 @@ time:
   happy-dom@21.0.4: '2026-10-20T18:05:53.295Z'
   oxfmt@0.81.0: '2026-11-30T12:57:03.348Z'
   oxlint@1.96.0: '2026-11-30T12:56:56.185Z'
+  tree-sitter-javascript@0.25.0: '2025-09-01T07:14:24.995Z'
+  tree-sitter-python@0.25.0: '2025-09-11T06:49:18.276Z'
+  tree-sitter-typescript@0.23.2: '2024-11-11T02:39:43.600Z'
   vite@8.4.0: '2026-11-26T10:59:36.131Z'
   vitest@5.1.2: '2026-11-25T11:52:10.118Z'
+  web-tree-sitter@0.27.2: '2026-11-07T11:09:56.829Z'

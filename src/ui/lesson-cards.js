@@ -51,7 +51,7 @@ export function lessonDetails(document, source, t, onDelete) {
 
 export function progressLabel(source, records, t) {
   const completed = new Set(
-    records.filter((row) => row.fileKey === source.id).map((row) => row.segment)
+    records.filter((row) => row.fileKey === source.id && !row.mode).map((row) => row.segment)
   ).size;
   return t('{completed} / {total} segments saved', { completed, total: source.total });
 }

@@ -24,6 +24,12 @@
     "test:browser": "playwright test",
     "test:mutation": "mutator"
   },
+  "dependencies": {
+    "tree-sitter-javascript": "catalog:",
+    "tree-sitter-python": "catalog:",
+    "tree-sitter-typescript": "catalog:",
+    "web-tree-sitter": "catalog:"
+  },
   "devDependencies": {
     "@mizchi/mutator": "catalog:",
     "@playwright/test": "catalog:",

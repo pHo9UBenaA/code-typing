@@ -16,6 +16,20 @@ Let the learner choose a practice segment by line range. Show the current segmen
 
 Automatically remember completed segments in this browser profile without a save prompt. Open the first unfinished segment, or the first segment if all are complete. Repeating a segment does not erase history. Progress belongs to the lesson ID. A GitHub lesson is identified by repository, file path and pinned revision, not by repository or text alone. Local lesson identity uses the file name and normalized text; reimporting both unchanged reuses the existing card. After three saved segments and an interruption in the fourth, history contains three results and continuation starts at the beginning of the fourth, not at the last keystroke. Changed local text or a new local file name starts a separate lesson. Change the version when segmentation or typing-target rules change. Commit the checkpoint with the result, clear both on local history deletion, and never upload the fingerprint or checkpoint to Drive.
 
+### Optional syntax targets
+
+Full-text practice is the default on every visit. In a supported lesson, choose **Stop**, select **Practice options**, then **Start segment**. Both options are initially off. Changing options does not change the saved file or create a second library card.
+
+| File extension (case-insensitive)       | Skip comments | Skip statement semicolons |
+| --------------------------------------- | ------------- | ------------------------- |
+| `.js`, `.mjs`, `.cjs`, built-in example | Yes           | Yes                       |
+| `.ts`, `.mts`, `.cts`                   | Yes           | Yes                       |
+| `.py`                                   | Yes           | No                        |
+
+Other extensions, including `.tsx`, use full text. Skipped text remains visible but does not require typing or affect WPM. Comment markers in strings and Python docstrings remain targets. JavaScript and TypeScript can skip explicit semicolons ending recognized statements or declarations, not `for` header separators, empty statements, or type-member separators. A line containing only omitted syntax and whitespace needs no Enter; a line with code still ends with its original LF. Whitespace separating code from omitted text at a line edge does not need typing.
+
+If no targets remain or syntax analysis fails, change the options or turn them off to continue. Progress and history totals are separate for full text and each option combination. To resume a filtered lesson, reselect the same options; library card counts continue to show full-text progress.
+
 ### What counts as a result
 
 Check the local file's byte size before reading it. Accept files up to and including 1 MiB (1,048,576 bytes); reject larger files before decoding or splitting them. Test a valid text file at the limit and one byte over it. Accept only nonempty UTF-8 text. Reject malformed bytes before practice; a correctly encoded replacement character (`�`) is valid text. After normalizing line endings to LF, reject Unicode control characters other than LF and horizontal tab. Explain why the selected file cannot be used before practice starts.

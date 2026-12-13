@@ -21,6 +21,12 @@ pnpm run check:dependencies
 
 Keep DOM rendering and event handling in `src/ui/`. Put file, storage, and network access in `src/data/`; these modules must not depend on the UI. Keep typing and scoring rules in `src/practice/`, independent of both. Tests follow the same boundaries under `test/`.
 
+## Syntax grammars
+
+Optional targets use `web-tree-sitter` and the upstream JavaScript, TypeScript and Python grammar WASMs. Vite emits the core and grammars as separate same-origin assets; the worker receives only the selected grammar URL. Serve the entire `dist/` directory, including `assets/` and `licenses/`. The first opt-in parses the entire local source off the UI thread, before projection onto existing segment boundaries; changing options reuses the ranges for that lesson. Neither ordinary practice nor GitHub import needs a parser service.
+
+When updating grammars, run the real-WASM tests in `test/practice/syntax.test.js` and browser tests, and update their distributed licenses. The native Node bindings in the grammar packages are not used or built. If a grammar update changes practice targets, version filtered checkpoints rather than reinterpreting old progress.
+
 ## Git hooks
 
 Install Go before enabling the pre-commit hook. The setup command installs Betterleaks in the repository's ignored `.tools/bin/` directory; no `PATH` change is needed.

@@ -4,6 +4,7 @@ import { historyTotals, wordsPerMinute } from '../practice/progress.js';
 import { configurePage, describe } from './view.js';
 
 import { example, registerSource, listSources, forgetSource } from '../data/library.js';
+import { modeLabel } from '../practice/options.js';
 import { SourceError } from '../practice/source.js';
 import { lessonCard, progressLabel } from './lesson-cards.js';
 import { bindSourcePicker } from './source-picker.js';
@@ -52,6 +53,7 @@ export function mountHome(document, search) {
     for (const row of records.toSorted((a, b) => b.date - a.date)) {
       const item = document.createElement('li');
       item.textContent = `${new Date(row.date).toLocaleString(language)} — ${describe(row, t)} · ${wordsPerMinute(row) ?? '—'} WPM`;
+      if (row.mode) item.append(` · ${t(modeLabel(row.mode))}`);
       if (isPinnedGitHubFile(row.permalink)) {
         const reopen = document.createElement('a');
         reopen.textContent = row.permalink;
@@ -66,12 +68,16 @@ export function mountHome(document, search) {
       entries.append(item);
     }
     el('history').replaceChildren(entries);
-    el('totals').textContent = records.length
-      ? t('Lessons: {count} · {metrics}', {
-          count: records.length,
-          metrics: describe(historyTotals(records), t),
-        })
-      : t('No saved lessons yet.');
+    const groups = Map.groupBy(records, (row) => row.mode);
+    const totals = Array.from(groups, ([mode, rows]) => {
+      const summary = t('Lessons: {count} · {metrics}', {
+        count: rows.length,
+        metrics: describe(historyTotals(rows), t),
+      });
+      if (!mode && groups.size === 1) return summary;
+      return `${t(mode ? modeLabel(mode) : 'Full text')}: ${summary}`;
+    });
+    el('totals').textContent = totals.join('\n') || t('No saved lessons yet.');
     el('clear').disabled = !records.length;
   }
   async function refresh() {
