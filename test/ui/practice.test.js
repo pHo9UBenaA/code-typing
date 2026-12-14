@@ -3,8 +3,8 @@ import { loadPage } from './load-page.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { registerSource } from '../../src/data/library.js';
-import { mountHome } from '../../src/ui/home.js';
-import { mountPractice } from '../../src/ui/app.js';
+import { mountHome } from '../../src/ui/home/page.jsx';
+import { mountPractice } from '../../src/ui/practice/page.jsx';
 import * as historyStore from '../../src/data/indexeddb-history.js';
 import { loadHistory } from '../../src/data/indexeddb-history.js';
 
@@ -64,6 +64,29 @@ it('starts in system appearance and can switch either way without losing the les
     'segment',
   ]);
   expect(record.inputs).toBe(7);
+});
+
+it('keeps keyboard focus on settings when the initial lesson finishes loading', async () => {
+  const history = Promise.withResolvers();
+  vi.spyOn(historyStore, 'loadHistory').mockReturnValueOnce(history.promise);
+  const loading = mountPractice(document, '', '#example-filter');
+  el('settings').focus();
+  history.resolve([]);
+  await loading;
+  expect(el('practice').hidden).toBe(false);
+  expect(document.activeElement).toBe(el('settings'));
+});
+
+it('ignores a late IME commit from an input that was replaced on restart', async () => {
+  await selectFile('猫');
+  const previousEntry = el('entry');
+  previousEntry.dispatchEvent(new CompositionEvent('compositionstart'));
+  el('stop').click();
+  el('start').click();
+  previousEntry.dispatchEvent(new CompositionEvent('compositionend', { data: '猫' }));
+  expect(el('outcome').hidden).toBe(true);
+  expect(el('entry').value).toBe('');
+  expect(await loadHistory()).toEqual([]);
 });
 
 it('restores the accepted text after a non-cancelable edit and blocks clipboard insertion', async () => {
@@ -138,6 +161,18 @@ it('resumes the first unfinished segment when a saved lesson is reopened', async
   el('resume').click();
   expect(el('active-segment').textContent).toBe('2/2 · lines 21–21');
   expect(el('tab').hidden).toBe(true);
+});
+
+it('starts the segment chosen in setup and keeps that choice when practice stops', async () => {
+  await selectFile('first\n'.repeat(20) + 'last');
+  el('stop').click();
+  const selector = el('segment');
+  selector.selectedIndex = 1;
+  selector.dispatchEvent(new Event('change'));
+  el('start').click();
+  expect(el('code').textContent).toBe('last');
+  el('stop').click();
+  expect(selector.selectedIndex).toBe(1);
 });
 
 it('offers the built-in lesson if storage is unavailable but does not pretend a saved file loaded', async () => {

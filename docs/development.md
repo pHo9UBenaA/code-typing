@@ -19,7 +19,9 @@ pnpm run check:dependencies
 
 ## Where to add code
 
-Keep DOM rendering and event handling in `src/ui/`. Put file, storage, and network access in `src/data/`; these modules must not depend on the UI. Keep typing and scoring rules in `src/practice/`, independent of both. Tests follow the same boundaries under `test/`.
+Put page-specific Preact components in `src/ui/home/` or `src/ui/practice/`, and shared controls in `src/ui/shared/`. In the practice surface, the native input adapter owns the textarea value and character highlighting; do not also render those from JSX. When upgrading `oxlint-plugin-react-doctor`, enable any new Preact-specific rules in `.oxlintrc.json`.
+
+Put file, storage, and network access in `src/data/`; these modules must not depend on the UI. Keep typing and scoring rules in `src/practice/`, independent of both. Tests follow the same boundaries under `test/`.
 
 ## Syntax grammars
 

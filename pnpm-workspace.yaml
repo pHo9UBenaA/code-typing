@@ -24,6 +24,8 @@ catalog:
   web-tree-sitter: 0.27.2
   vite: 8.4.0
   vitest: 5.1.2
+  preact: 11.3.0
+  oxlint-plugin-react-doctor: 0.9.23
 
 catalogMode: strict
 cleanupUnusedCatalogs: true

@@ -5,8 +5,8 @@ import { Window } from 'happy-dom';
 import { IDBFactory } from 'fake-indexeddb';
 import { loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
 import { registerSource, listSources } from '../../src/data/library.js';
-import { mountHome } from '../../src/ui/home.js';
-import { mountPractice } from '../../src/ui/app.js';
+import { mountHome } from '../../src/ui/home/page.jsx';
+import { mountPractice } from '../../src/ui/practice/page.jsx';
 
 const el = (id) => document.getElementById(id);
 beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
@@ -24,8 +24,11 @@ it('exposes the built-in lesson before storage returns without replacing its lin
   const loading = mountHome(document, '');
   const sample = document.querySelector('.lesson-card a');
   expect(sample?.hash).toBe('#example-filter');
+  const progress = sample.querySelector('small');
+  expect(progress.style.visibility).toBe('hidden');
   sample.focus();
   await loading;
+  expect(progress.style.visibility).toBe('');
   expect(document.activeElement).toBe(sample);
 });
 

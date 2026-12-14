@@ -1,3 +1,3 @@
-import { mountPractice } from './ui/app.js';
+import { mountPractice } from './ui/practice/page.jsx';
 
 void mountPractice(document, window.location.search, window.location.hash);

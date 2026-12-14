@@ -1,4 +1,4 @@
-import { projectSegments } from '../practice/options.js';
+import { projectSegments } from '../../practice/options.js';
 
 export function applicableMode(preference, language) {
   if (!language) return undefined;
@@ -13,7 +13,7 @@ export function lessonOptions(text, language) {
   return {
     full,
     async project(mode) {
-      analysis ??= import('../syntax/load.js')
+      analysis ??= import('../../syntax/load.js')
         .then(({ loadRanges }) => loadRanges(text, language))
         .catch((error) => {
           analysis = undefined;

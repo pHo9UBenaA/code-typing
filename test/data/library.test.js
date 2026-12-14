@@ -33,6 +33,13 @@ it.each([
   }
 );
 
+it('rejects a whitespace-only source without creating a saved lesson', async () => {
+  await expect(registerSource({ name: 'blank.js', text: '\t  \n' })).rejects.toThrow(
+    'This file has nothing to type.'
+  );
+  expect(await listSources()).toEqual([]);
+});
+
 it('reuses a local snapshot only for the same name and text, independently of GitHub files', async () => {
   const source = { name: 'index.js', text: 'x' };
   const { id } = await registerSource(source);

@@ -3,8 +3,8 @@ import { loadPage } from './load-page.js';
 import { createHash } from 'node:crypto';
 import { IDBFactory } from 'fake-indexeddb';
 import { expect, it, vi } from 'vitest';
-import { mountHome } from '../../src/ui/home.js';
-import { mountPractice } from '../../src/ui/app.js';
+import { mountHome } from '../../src/ui/home/page.jsx';
+import { mountPractice } from '../../src/ui/practice/page.jsx';
 import { loadHistory } from '../../src/data/indexeddb-history.js';
 
 const el = (id) => document.getElementById(id);

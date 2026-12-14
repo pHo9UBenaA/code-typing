@@ -12,28 +12,34 @@ function committedText(event) {
 }
 
 export function bindPracticeField(field, commit, previewComposition) {
+  const controller = new AbortController();
+  const listen = (type, handler) =>
+    field.addEventListener(type, handler, { signal: controller.signal });
   let composing = false;
-  field.addEventListener('compositionstart', () => {
+  listen('compositionstart', () => {
     composing = true;
   });
-  field.addEventListener('compositionupdate', (event) => previewComposition(event.data));
-  field.addEventListener('compositionend', (event) => {
+  listen('compositionupdate', (event) => previewComposition(event.data));
+  listen('compositionend', (event) => {
     composing = false;
     previewComposition('');
     commit(event.data);
   });
-  field.onpaste = field.ondrop = (event) => event.preventDefault();
-  field.onbeforeinput = (event) => {
+  const preventInsertion = (event) => event.preventDefault();
+  listen('paste', preventInsertion);
+  listen('drop', preventInsertion);
+  listen('beforeinput', (event) => {
     if (composing || event.isComposing) return;
     if (!event.cancelable) return;
     event.preventDefault();
     commit(committedText(event));
-  };
-  field.oninput = (event) => {
+  });
+  listen('input', (event) => {
     if (composing || event.isComposing) return;
     // Some keyboards send non-cancelable edits. Rebuild the field from accepted input only.
     commit(committedText(event));
-  };
+  });
+  return () => controller.abort();
 }
 
 export function showSegment(node, segment) {

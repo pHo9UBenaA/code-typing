@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   base: './',
+  oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: { rolldownOptions: { input: ['index.html', 'lessons.html', 'lesson.html'] } },
   test: {
     restoreMocks: true,

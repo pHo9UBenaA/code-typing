@@ -3,9 +3,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { Window } from 'happy-dom';
 import { loadPage } from './load-page.js';
-import { mountHome } from '../../src/ui/home.js';
-import { mountPractice } from '../../src/ui/app.js';
-import { mountPracticeSettings } from '../../src/ui/practice-settings.js';
+import { mountHome } from '../../src/ui/home/page.jsx';
+import { mountPractice } from '../../src/ui/practice/page.jsx';
 import { loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
 import { registerSource } from '../../src/data/library.js';
 import { loadRanges } from '../../src/syntax/load.js';
@@ -201,19 +200,18 @@ it('removes a fully skipped segment from numbering without treating the whole fi
   expect(el('options-notice').textContent).toBe('');
 });
 
-it('reads settings from the browser again after page restoration and storage changes', () => {
+it('restores the visible settings after Back and synchronizes them when storage changes', async () => {
   const view = new Window();
-  loadPage('lesson.html', view.document);
-  const settings = mountPracticeSettings(view.document, (label) => label);
-  const onChange = vi.fn();
-  settings.onChange = onChange;
+  loadPage('index.html', view.document);
+  await mountHome(view.document, '');
+  const comments = view.document.getElementById('skip-comments');
+  const terminators = view.document.getElementById('skip-terminators');
   view.localStorage.setItem('code-typing:practice-mode', 'both');
   view.dispatchEvent(Object.assign(new view.Event('pageshow'), { persisted: true }));
-  expect(settings.readMode()).toBe('both');
+  expect([comments.checked, terminators.checked]).toEqual([true, true]);
   view.localStorage.clear();
   view.dispatchEvent(new view.StorageEvent('storage', { key: null }));
-  expect(settings.readMode()).toBeUndefined();
-  expect(onChange).toHaveBeenCalledTimes(2);
+  expect([comments.checked, terminators.checked]).toEqual([false, false]);
 });
 
 it('allows practice when browser storage denies access to preferences', async () => {

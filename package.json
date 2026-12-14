@@ -25,6 +25,7 @@
     "test:mutation": "mutator"
   },
   "dependencies": {
+    "preact": "catalog:",
     "tree-sitter-javascript": "catalog:",
     "tree-sitter-python": "catalog:",
     "tree-sitter-typescript": "catalog:",
@@ -39,6 +40,7 @@
     "happy-dom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
+    "oxlint-plugin-react-doctor": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },

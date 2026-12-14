@@ -2,7 +2,7 @@
 import { loadPage } from './load-page.js';
 import { expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { mountPractice } from '../../src/ui/app.js';
+import { mountPractice } from '../../src/ui/practice/page.jsx';
 
 const byId = (id) => document.getElementById(id);
 
@@ -42,7 +42,7 @@ it('uses the URL language across file validation, practice, history and deletion
     );
     await vi.waitFor(() => expect(byId('saved').textContent).toBe('このブラウザに保存しました。'));
     loadPage('index.html');
-    const { mountHome } = await import('../../src/ui/home.js');
+    const { mountHome } = await import('../../src/ui/home/page.jsx');
     await mountHome(document, '?hl=ja');
     expect(byId('history').textContent).toContain('入力: 1');
     const confirm = vi.fn(() => false);
