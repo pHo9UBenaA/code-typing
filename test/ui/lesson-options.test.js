@@ -1,14 +1,19 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
+import { Window } from 'happy-dom';
 import { loadPage } from './load-page.js';
 import { mountHome } from '../../src/ui/home.js';
 import { mountPractice } from '../../src/ui/app.js';
+import { mountPracticeSettings } from '../../src/ui/practice-settings.js';
 import { loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
 import { registerSource } from '../../src/data/library.js';
 import { loadRanges } from '../../src/syntax/load.js';
 vi.mock('../../src/syntax/load.js', () => ({ loadRanges: vi.fn() }));
-beforeEach(() => vi.mocked(loadRanges).mockReset());
+beforeEach(() => {
+  vi.mocked(loadRanges).mockReset();
+  localStorage.clear();
+});
 const el = (id) => document.getElementById(id);
 async function mount(name, text) {
   vi.stubGlobal('indexedDB', new IDBFactory());
@@ -20,11 +25,16 @@ async function mount(name, text) {
 }
 async function toggle(option) {
   el(option).click();
-  await vi.waitFor(() => expect(el('practice-options').disabled).toBe(false));
+  await vi.waitFor(() => expect(el('options-notice').textContent).not.toBe('Analyzing syntax…'));
+}
+
+function type(text) {
+  el('entry').dispatchEvent(
+    new InputEvent('beforeinput', { inputType: 'insertText', data: text, cancelable: true })
+  );
 }
 it('loads syntax on demand and reuses ranges across both independent options', async () => {
   const source = await mount('emoji.ts', '// 🐈\nx;');
-  expect(el('practice-options').hidden).toBe(false);
   expect(loadRanges).not.toHaveBeenCalled();
   const pending = Promise.withResolvers();
   vi.mocked(loadRanges).mockReturnValueOnce(pending.promise);
@@ -74,6 +84,84 @@ it('loads syntax on demand and reuses ranges across both independent options', a
     'Skip comments and statement semicolons'
   );
 });
+it('uses the latest settings if preferences change while syntax analysis is pending', async () => {
+  await mount('lesson.js', '// note\nx;');
+  const pending = Promise.withResolvers();
+  vi.mocked(loadRanges).mockReturnValueOnce(pending.promise);
+  el('skip-comments').click();
+  await vi.waitFor(() => expect(loadRanges).toHaveBeenCalledTimes(1));
+  el('skip-terminators').click();
+  el('skip-comments').click();
+  pending.resolve({ comments: [[0, 7]], terminators: [[9, 10]] });
+  await vi.waitFor(() => expect(el('start').disabled).toBe(false));
+  el('start').click();
+  expect(el('active-segment').textContent).toBe('1/1 · lines 1–2 · Skip statement semicolons');
+  expect(el('code').querySelector('.cursor').textContent).toBe('/');
+  expect(loadRanges).toHaveBeenCalledTimes(1);
+});
+
+it('discards projected segments if skipping is turned off during analysis', async () => {
+  await mount('lesson.js', '// note\nx;');
+  const pending = Promise.withResolvers();
+  vi.mocked(loadRanges).mockReturnValueOnce(pending.promise);
+  el('skip-comments').click();
+  await vi.waitFor(() => expect(loadRanges).toHaveBeenCalledTimes(1));
+  el('skip-comments').click();
+  pending.resolve({ comments: [[0, 7]], terminators: [] });
+  // Let the resolved parser result propagate through the lesson preparation.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  el('start').click();
+  expect(el('active-segment').textContent).toBe('1/1 · lines 1–2');
+  expect(el('code').querySelector('.cursor').textContent).toBe('/');
+});
+
+it('uses newly saved preferences from the next source segment without rewriting the result', async () => {
+  const { text } = await mount('lesson.js', ['a;', ...Array(19).fill(''), 'b;'].join('\n'));
+  vi.mocked(loadRanges).mockResolvedValueOnce({
+    comments: [],
+    terminators: [
+      [1, 2],
+      [text.length - 1, text.length],
+    ],
+  });
+  el('start').click();
+  type('a');
+  el('skip-terminators').click();
+  expect(el('entry').value).toBe('a');
+  expect(loadRanges).not.toHaveBeenCalled();
+  type(';\n');
+  await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
+  expect((await loadHistory())[0].mode).toBeUndefined();
+  el('next').click();
+  await vi.waitFor(() =>
+    expect(el('active-segment').textContent).toBe('2/2 · lines 21–21 · Skip statement semicolons')
+  );
+  type('b');
+  await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
+  expect(await loadHistory()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ segment: 1, mode: 'terminators', inputs: 1 }),
+    ])
+  );
+});
+
+it('prepares the new mode on stop but does not steal focus from settings during analysis', async () => {
+  await mount('lesson.js', 'x;');
+  const pending = Promise.withResolvers();
+  vi.mocked(loadRanges).mockReturnValueOnce(pending.promise);
+  el('start').click();
+  el('skip-terminators').click();
+  expect(loadRanges).not.toHaveBeenCalled();
+  el('stop').click();
+  expect(el('start').disabled).toBe(true);
+  el('settings').focus();
+  pending.resolve({ comments: [], terminators: [[1, 2]] });
+  await vi.waitFor(() => expect(el('start').disabled).toBe(false));
+  expect(document.activeElement).toBe(el('settings'));
+  el('start').click();
+  expect(el('active-segment').textContent).toBe('1/1 · lines 1–1 · Skip statement semicolons');
+});
+
 it.each([
   ['comments', ['skip-comments'], 'x;', 'Skip comments'],
   ['terminators', ['skip-terminators'], '// note\nx', 'Skip statement semicolons'],
@@ -84,8 +172,6 @@ it.each([
   vi.mocked(loadRanges).mockResolvedValueOnce({ comments: [[0, 7]], terminators: [[9, 10]] });
   for (const option of switches) await toggle(option);
   expect(el('options-notice').textContent).toBe('');
-  expect(el('hint').textContent).toContain(' Stop to change practice options.');
-  expect(el('skip-terminators').parentElement.hidden).toBe(false);
   el('start').click();
   expect(el('active-segment').textContent).toBe('1/1 · lines 1–2' + (mode ? ` · ${label}` : ''));
   el('entry').dispatchEvent(
@@ -115,11 +201,51 @@ it('removes a fully skipped segment from numbering without treating the whole fi
   expect(el('options-notice').textContent).toBe('');
 });
 
+it('reads settings from the browser again after page restoration and storage changes', () => {
+  const view = new Window();
+  loadPage('lesson.html', view.document);
+  const settings = mountPracticeSettings(view.document, (label) => label);
+  const onChange = vi.fn();
+  settings.onChange = onChange;
+  view.localStorage.setItem('code-typing:practice-mode', 'both');
+  view.dispatchEvent(Object.assign(new view.Event('pageshow'), { persisted: true }));
+  expect(settings.readMode()).toBe('both');
+  view.localStorage.clear();
+  view.dispatchEvent(new view.StorageEvent('storage', { key: null }));
+  expect(settings.readMode()).toBeUndefined();
+  expect(onChange).toHaveBeenCalledTimes(2);
+});
+
+it('allows practice when browser storage denies access to preferences', async () => {
+  const read = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+    throw new DOMException('Storage disabled', 'SecurityError');
+  });
+  const write = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+    throw new DOMException('Storage disabled', 'SecurityError');
+  });
+  try {
+    await mount('lesson.js', 'x;');
+    expect(el('skip-terminators').checked).toBe(false);
+    vi.mocked(loadRanges).mockResolvedValueOnce({ comments: [], terminators: [[1, 2]] });
+    await toggle('skip-terminators');
+    expect(el('practice-settings').querySelector('[role="status"]').textContent).toBe(
+      'Could not save practice settings in this browser.'
+    );
+    el('start').click();
+    expect(el('active-segment').textContent).toContain('Skip statement semicolons');
+  } finally {
+    read.mockRestore();
+    write.mockRestore();
+  }
+});
+
 it('keeps full text available for unsupported and unparsable sources', async () => {
   await mount('readme.txt', '// a');
-  expect(el('practice-options').hidden).toBe(true);
+  await toggle('skip-terminators');
+  expect(loadRanges).not.toHaveBeenCalled();
   await mount('readme.py', '# a');
-  expect(el('skip-terminators').parentElement.hidden).toBe(true);
+  expect(el('skip-terminators').checked).toBe(true);
+  expect(loadRanges).not.toHaveBeenCalled();
   vi.mocked(loadRanges).mockRejectedValueOnce(new Error('failed'));
   await toggle('skip-comments');
   expect(el('start').disabled).toBe(true);

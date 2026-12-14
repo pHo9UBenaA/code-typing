@@ -1,49 +1,108 @@
 import { expect, test } from '@playwright/test';
 
-async function openFile(page, name, text) {
-  await page.goto('/?hl=en');
+async function addFile(page, name, text) {
   await page
     .locator('#source')
     .setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
-  await page.getByRole('link', { name: new RegExp(name) }).click();
-  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  const file = page.getByRole('link', { name: new RegExp(name) });
+  await expect(file).toBeVisible();
+  return file;
 }
 
-for (const [name, code, expected] of [
-  ['code.js', '// note\nfor(;;);\nrun();', 'for(;;);\nrun()'],
-  ['code.ts', '/* note */\nconst x: number = 3;', 'const x: number = 3'],
-  ['code.py', '# note\nprint("#")', 'print("#")'],
+async function openSettings(page) {
+  await page.getByRole('button', { name: 'Practice settings' }).press('Enter');
+  await expect(page.getByRole('group', { name: 'Practice settings' })).toBeVisible();
+}
+
+for (const [name, code, expected, mode] of [
+  [
+    'code.js',
+    '// note\nfor(;;);\nrun();',
+    'for(;;);\nrun()',
+    'Skip comments and statement semicolons',
+  ],
+  [
+    'code.ts',
+    '/* note */\nconst x: number = 3;',
+    'const x: number = 3',
+    'Skip comments and statement semicolons',
+  ],
+  ['code.py', '# note\nprint("#")', 'print("#")', 'Skip comments'],
 ]) {
-  test(`optional syntax targets preserve the displayed source and separate progress for ${name}`, async ({
+  test(`uses browser-wide practice preferences for ${name} and keeps its mode history`, async ({
     page,
   }) => {
-    await openFile(page, name, code);
-    await page.getByLabel('Skip comments').check();
-    const endings = page.getByLabel('Skip statement semicolons');
-    if (name.endsWith('.py')) await expect(endings).toBeHidden();
-    else await endings.check();
-    await page.getByRole('button', { name: 'Start segment' }).click();
+    await page.goto('/?hl=en');
+    const file = await addFile(page, name, code);
+    await openSettings(page);
+    const skipComments = page.getByLabel('Skip comments', { exact: true });
+    const skipSemicolons = page.getByLabel('Skip statement semicolons', { exact: true });
+    await skipComments.press('Space');
+    await skipSemicolons.press('Space');
+    await expect(skipSemicolons).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Practice settings' })).toBeFocused();
+    await file.click();
+    await expect(page.locator('#active-segment')).toHaveText(new RegExp(` · ${mode}$`));
     await expect(page.locator('#code')).toHaveText(code, { useInnerText: false });
     for (const char of expected) await page.locator('#entry').press(char === '\n' ? 'Enter' : char);
     await expect(page.locator('#saved')).toHaveText('Saved in this browser.');
-    await expect(page.locator('#progress')).toHaveText('1 / 1 segments saved');
     await page.reload();
-    await expect(page.locator('#progress')).toHaveText('0 / 1 segments saved');
-    await expect(page.locator('#skip-comments')).not.toBeChecked();
-    await expect(page.locator('#skip-terminators')).not.toBeChecked();
-    await page.getByRole('button', { name: 'Stop', exact: true }).click();
-    await page.getByLabel('Skip comments').check();
-    if (!name.endsWith('.py')) await endings.check();
     await expect(page.locator('#progress')).toHaveText('1 / 1 segments saved');
+    await openSettings(page);
+    await expect(page.getByLabel('Skip comments', { exact: true })).toBeChecked();
+    await expect(page.getByLabel('Skip statement semicolons', { exact: true })).toBeChecked();
     await page.locator('#home-link').click();
-    await expect(page.locator('#history')).toContainText(
-      name.endsWith('.py') ? 'Skip comments' : 'Skip comments and statement semicolons'
-    );
-    await expect(page.getByRole('link', { name: new RegExp(name) })).toContainText('0 / 1');
+    await expect(page.locator('#history')).toContainText(mode);
+    await expect(file).toContainText('0 / 1');
   });
 }
 
-test('does not fetch parsing assets for unsupported files or full-text practice', async ({
+test('settings changes leave current input and history alone until the next practice', async ({
+  page,
+}) => {
+  await page.goto('/?hl=en');
+  await (await addFile(page, 'lesson.js', 'ab;')).click();
+  await expect(page.locator('#entry')).toBeFocused();
+  await page.keyboard.press('a');
+  await expect(page.locator('#entry')).toHaveValue('a');
+  await openSettings(page);
+  await page.getByLabel('Skip statement semicolons', { exact: true }).check();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#entry')).toHaveValue('a');
+  await expect(page.locator('#active-segment')).toHaveText('1/1 · lines 1–1');
+  await page.locator('#entry').press('b');
+  await page.locator('#entry').press(';');
+  await expect(page.locator('#saved')).toHaveText('Saved in this browser.');
+  await page.getByRole('button', { name: 'Choose a segment' }).click();
+  await page.getByRole('button', { name: 'Start segment' }).click();
+  await expect(page.locator('#active-segment')).toContainText('Skip statement semicolons');
+  await expect(page.locator('#progress')).toHaveText('0 / 1 segments saved');
+  await page.locator('#home-link').click();
+  await expect(page.locator('#history li')).toHaveCount(1);
+  await expect(page.locator('#history')).not.toContainText('Skip statement semicolons');
+});
+
+test('next segment uses the new settings without returning to an earlier segment', async ({
+  page,
+}) => {
+  await page.goto('/?hl=en');
+  const code = ['a;', ...Array(19).fill(''), 'b;'].join('\n');
+  await (await addFile(page, 'segments.js', code)).click();
+  await expect(page.locator('#entry')).toBeFocused();
+  await openSettings(page);
+  await page.getByLabel('Skip statement semicolons', { exact: true }).press('Space');
+  await page.keyboard.press('Escape');
+  for (const key of ['a', ';', 'Enter']) await page.locator('#entry').press(key);
+  await expect(page.locator('#saved')).toHaveText('Saved in this browser.');
+  await page.getByRole('button', { name: 'Next segment' }).click();
+  await expect(page.locator('#active-segment')).toHaveText(
+    '2/2 · lines 21–21 · Skip statement semicolons'
+  );
+  await expect(page.locator('#code .cursor')).toHaveText('b');
+});
+
+test('skips parser requests for unsupported and full-text practice and recovers from empty targets', async ({
   page,
   context,
 }) => {
@@ -51,14 +110,22 @@ test('does not fetch parsing assets for unsupported files or full-text practice'
   context.on('request', (request) => {
     if (/\/(worker-|load-)|\.wasm$/.test(request.url())) assets.push(request.url());
   });
-  await openFile(page, 'plain.txt', 'x;');
-  await expect(page.locator('#practice-options')).toBeHidden();
-  await openFile(page, 'only.js', '// only');
+  await page.goto('/?hl=en');
+  const plain = await addFile(page, 'plain.txt', 'x;');
+  const comments = await addFile(page, 'only.js', '// only');
+  await plain.click();
+  await openSettings(page);
+  await page.getByLabel('Skip comments', { exact: true }).check();
+  await page.reload();
+  await expect(page.locator('#code .cursor')).toHaveText('x');
   expect(assets).toEqual([]);
-  await page.getByLabel('Skip comments').check();
+  await page.locator('#home-link').click();
+  await comments.click();
   await expect(page.locator('#options-notice')).toContainText('Nothing to type');
   await expect(page.locator('#start')).toBeDisabled();
-  await page.getByLabel('Skip comments').uncheck();
+  await openSettings(page);
+  await page.getByLabel('Skip comments', { exact: true }).uncheck();
+  await page.keyboard.press('Escape');
   await page.locator('#start').click();
   await expect(page.locator('#code .cursor')).toHaveText('/');
 });

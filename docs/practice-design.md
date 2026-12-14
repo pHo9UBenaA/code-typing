@@ -18,7 +18,7 @@ Automatically remember completed segments in this browser profile without a save
 
 ### Optional syntax targets
 
-Full-text practice is the default on every visit. In a supported lesson, choose **Stop**, select **Practice options**, then **Start segment**. Both options are initially off. Changing options does not change the saved file or create a second library card.
+Use **Practice settings** in the header to set what to skip. Both options are initially off and are saved in this browser. Changes apply to the next practice in supported lessons without changing the active segment or earlier results.
 
 | File extension (case-insensitive)       | Skip comments | Skip statement semicolons |
 | --------------------------------------- | ------------- | ------------------------- |
@@ -28,7 +28,7 @@ Full-text practice is the default on every visit. In a supported lesson, choose 
 
 Other extensions, including `.tsx`, use full text. Skipped text remains visible but does not require typing or affect WPM. Comment markers in strings and Python docstrings remain targets. JavaScript and TypeScript can skip explicit semicolons ending recognized statements or declarations, not `for` header separators, empty statements, or type-member separators. A line containing only omitted syntax and whitespace needs no Enter; a line with code still ends with its original LF. Whitespace separating code from omitted text at a line edge does not need typing.
 
-If no targets remain or syntax analysis fails, change the options or turn them off to continue. Progress and history totals are separate for full text and each option combination. To resume a filtered lesson, reselect the same options; library card counts continue to show full-text progress.
+If no targets remain or syntax analysis fails, change the options or turn them off to continue. Progress and history totals are separate for full text and each option combination. The library card always shows full-text progress.
 
 ### What counts as a result
 

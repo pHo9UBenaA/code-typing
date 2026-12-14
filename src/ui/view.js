@@ -1,4 +1,5 @@
 import { languageFromQuery, translator } from '../i18n/locale.js';
+import { mountPracticeSettings } from './practice-settings.js';
 
 import moon from './icons/moon.svg?raw';
 import sun from './icons/sun.svg?raw';
@@ -42,7 +43,8 @@ export function configurePage(document, search, title) {
   };
   prefersDark.onchange = applyTheme;
   applyTheme();
-  return { language, t, pageHref };
+  const settings = mountPracticeSettings(document, t);
+  return { language, t, pageHref, settings };
 }
 
 export function segmentOptions(document, segments, t) {

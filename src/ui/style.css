@@ -82,7 +82,6 @@ h3 {
   margin: 0.25rem 0;
   overflow-wrap: anywhere;
 }
-.add-shortcut,
 button,
 select,
 input[type='url'],
@@ -95,7 +94,12 @@ input[type='url'],
   font: inherit;
   cursor: pointer;
 }
-#theme {
+.header-controls {
+  display: flex;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+.header-controls button {
   display: grid;
   place-items: center;
   width: 44px;
@@ -104,10 +108,10 @@ input[type='url'],
   border: 0;
   background: transparent;
 }
-#theme:hover {
+.header-controls button:hover {
   color: var(--accent);
 }
-#theme svg {
+.header-controls svg {
   width: 20px;
   height: 20px;
 }
@@ -224,10 +228,7 @@ main .actions {
   inset-block-start: 0.0625rem;
 }
 .add-shortcut {
-  text-decoration: none;
-}
-.add-shortcut:hover {
-  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 .section-heading {
   display: grid;
@@ -308,18 +309,63 @@ main .actions {
   color: var(--accent);
   font-size: 1.25rem;
 }
-.lesson-details {
-  max-width: min(32rem, 90vw);
+.anchored-panel {
+  inline-size: max-content;
+  max-inline-size: min(22rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
   padding: 1rem;
   overflow-wrap: anywhere;
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--border);
   border-radius: 0.4rem;
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 20%);
+}
+@supports (position-area: block-end span-inline-start) {
+  .anchored-panel {
+    inset: auto;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+    align-self: start;
+    justify-self: end;
+    margin: 0.25rem 0;
+  }
 }
 .lesson-details p {
+  margin: 0;
   white-space: pre-wrap;
   user-select: text;
+}
+.lesson-details button {
+  margin-top: 0.5rem;
+}
+.settings-panel fieldset {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.settings-panel label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.settings-panel input {
+  margin: 0;
+}
+.settings-panel p {
+  margin: 0;
+}
+.settings-hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.settings-notice:empty {
+  display: none;
 }
 .lesson-heading {
   display: flex;
@@ -382,7 +428,7 @@ input[type='url'] {
 [hidden] {
   display: none !important;
 }
-button + button {
+main button + button {
   margin-inline-start: 0.4rem;
 }
 #outcome {
@@ -418,15 +464,9 @@ select {
     gap: 0.4rem;
   }
 }
-#practice-options {
+#options-notice {
   flex-basis: 100%;
   margin: 0;
-}
-#practice-options label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-inline-end: 1rem;
 }
 #options-notice:empty {
   display: none;

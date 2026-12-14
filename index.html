@@ -12,7 +12,8 @@
     <header>
       <a id="home-link" href="./index.html" data-page-link
         ><strong>Code<span> / </span>Typing</strong></a
-      ><button id="theme" type="button"></button>
+      >
+      <div class="header-controls"><button id="theme" type="button"></button></div>
     </header>
     <main class="home">
       <noscript>Enable JavaScript to practice.</noscript>
@@ -20,7 +21,9 @@
         <small data-i18n="01 / LOCAL PRACTICE"></small>
         <div class="library-heading">
           <h1 id="title" data-i18n="Lessons"></h1>
-          <a class="add-shortcut" href="#source-title" data-i18n="Add a lesson"></a>
+          <a class="add-shortcut" href="#source-title"
+            ><span data-i18n="Add a lesson"></span> <span aria-hidden="true">↓</span></a
+          >
         </div>
         <div id="library"></div>
       </section>

@@ -1,5 +1,5 @@
 import { lessonLanguage, modeLabel } from '../practice/options.js';
-import { bindLessonOptions } from './lesson-options.js';
+import { applicableMode, lessonOptions } from './lesson-options.js';
 import { editLesson, newLesson } from '../practice/lesson.js';
 import { fileProgress, wordsPerMinute } from '../practice/progress.js';
 import { example, getSource } from '../data/library.js';
@@ -9,7 +9,7 @@ import { loadHistory, saveResult } from '../data/indexeddb-history.js';
 import { bindPracticeField, showSegment } from './practice-field.js';
 
 export async function mountPractice(document, search, hash = '') {
-  const { t } = configurePage(document, search, 'Code Typing · Lesson');
+  const { t, settings } = configurePage(document, search, 'Code Typing · Lesson');
   const el = (id) => document.getElementById(id);
   const selector = el('segment');
   const field = el('entry');
@@ -21,6 +21,51 @@ export async function mountPractice(document, search, hash = '') {
   let lesson;
   let highlight;
   let result;
+  let options;
+  let language;
+  let optionsRequest = 0;
+
+  function configureSegments(allSegments, selectedMode) {
+    segments = allSegments
+      .map((segment, sourceIndex) => ({ ...segment, sourceIndex }))
+      .filter((segment) => segment.target);
+    mode = selectedMode;
+    selector.replaceChildren(segmentOptions(document, segments, t));
+    selector.disabled = el('start').disabled = el('progress').hidden = !segments.length;
+    selector.selectedIndex = Math.max(0, currentProgress().firstUnfinished);
+    renderProgress();
+  }
+
+  function preferredMode() {
+    return applicableMode(settings.readMode(), language);
+  }
+
+  async function prepareOptions() {
+    const request = ++optionsRequest;
+    const selectedMode = preferredMode();
+    const notice = el('options-notice');
+    if (!selectedMode) {
+      configureSegments(options.full, undefined);
+      notice.textContent = '';
+      return;
+    }
+    configureSegments([], selectedMode);
+    notice.textContent = t('Analyzing syntax…');
+    try {
+      const projected = await options.project(selectedMode);
+      if (request !== optionsRequest) return;
+      configureSegments(projected, selectedMode);
+      notice.textContent = segments.length
+        ? ''
+        : t('Nothing to type with these options. Change the options to continue.');
+    } catch {
+      if (request === optionsRequest) {
+        notice.textContent = t(
+          'Could not analyze this file. Turn off skipping to practice the full text.'
+        );
+      }
+    }
+  }
 
   function currentProgress() {
     return fileProgress(
@@ -62,9 +107,10 @@ export async function mountPractice(document, search, hash = '') {
   }
 
   function start(index) {
+    const segment = segments[index];
+    if (!segment) return;
     stop();
     selector.selectedIndex = index;
-    const segment = segments[index];
     lesson = newLesson(segment.target);
     highlight = showSegment(el('code'), segment);
     el('segment-setup').hidden = true;
@@ -138,10 +184,24 @@ export async function mountPractice(document, search, hash = '') {
   });
   selector.onchange = stop;
   el('start').onclick = () => start(selector.selectedIndex);
-  el('next').onclick = () => start(selector.selectedIndex + 1);
-  el('stop').onclick = el('finish').onclick = () => {
+  el('next').onclick = async () => {
+    if (mode === preferredMode()) {
+      start(selector.selectedIndex + 1);
+      return;
+    }
+    const { sourceIndex } = segments[selector.selectedIndex];
     stop();
-    el('start').focus();
+    const pending = prepareOptions();
+    const request = optionsRequest;
+    await pending;
+    if (request === optionsRequest && !lesson) {
+      start(segments.findIndex((segment) => segment.sourceIndex > sourceIndex));
+    }
+  };
+  el('stop').onclick = el('finish').onclick = async () => {
+    stop();
+    if (mode !== preferredMode()) await prepareOptions();
+    if (document.activeElement === document.body) el('start').focus();
   };
   el('tab').onclick = () => {
     commit('\t');
@@ -173,22 +233,17 @@ export async function mountPractice(document, search, hash = '') {
       }
     };
     el('source-info').replaceChildren(info, panel);
-    bindLessonOptions(document, {
-      text: source.text,
-      language: source === example ? 'javascript' : lessonLanguage(source.name),
-      t,
-      configure(allSegments, selectedMode) {
-        segments = allSegments.filter((segment) => segment.target);
-        mode = selectedMode;
-        selector.replaceChildren(segmentOptions(document, segments, t));
-        selector.disabled = el('start').disabled = el('progress').hidden = !segments.length;
-        selector.selectedIndex = Math.max(0, currentProgress().firstUnfinished);
-        renderProgress();
-      },
-    });
+    language = source === example ? 'javascript' : lessonLanguage(source.name);
+    options = lessonOptions(source.text, language);
     await refreshHistory();
+    settings.onChange = () => {
+      if (!lesson && mode !== preferredMode()) void prepareOptions();
+    };
     el('workspace').hidden = false;
-    start(Math.max(0, currentProgress().firstUnfinished));
+    const pending = prepareOptions();
+    const request = optionsRequest;
+    await pending;
+    if (request === optionsRequest && !lesson) start(selector.selectedIndex);
   } catch {
     el('notice').textContent = t('Could not load saved lessons.');
   }

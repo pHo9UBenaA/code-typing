@@ -27,7 +27,7 @@ export function lessonDetails(document, source, t, onDelete) {
   const { title, detail } = sourceLabels(source, t);
   const panel = document.createElement('div');
   panel.id = `details-${source.id}`;
-  panel.className = 'lesson-details';
+  panel.className = 'anchored-panel lesson-details';
   panel.setAttribute('popover', 'auto');
   const heading = document.createElement('strong');
   heading.textContent = title;

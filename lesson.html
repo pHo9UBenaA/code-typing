@@ -13,7 +13,7 @@
       <a id="home-link" href="./index.html" data-page-link
         ><strong>Code<span> / </span>Typing</strong></a
       >
-      <button id="theme" type="button"></button>
+      <div class="header-controls"><button id="theme" type="button"></button></div>
     </header>
     <main>
       <noscript>Enable JavaScript to practice.</noscript>
@@ -28,18 +28,7 @@
           <span id="active-segment"></span>
         </div>
         <div id="segment-setup">
-          <fieldset id="practice-options" hidden>
-            <legend data-i18n="Practice options"></legend>
-            <label
-              ><input id="skip-comments" type="checkbox" autocomplete="off" />
-              <span data-i18n="Skip comments"></span
-            ></label>
-            <label
-              ><input id="skip-terminators" type="checkbox" autocomplete="off" />
-              <span data-i18n="Skip statement semicolons"></span
-            ></label>
-            <p id="options-notice" role="status"></p>
-          </fieldset>
+          <p id="options-notice" role="status"></p>
           <label
             ><span data-i18n="Segment"></span>
             <select id="segment"></select
