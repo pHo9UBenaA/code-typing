@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { defaultLimits } from '../../src/practice/source.js';
 import {
   registerSource,
   resizeSource,
@@ -77,6 +78,35 @@ it('preserves the saved boundaries and progress revision on reimport or unchange
   expect(resized.revision).toBeTruthy();
   expect(await resizeSource(resized, { ...limits })).toEqual(resized);
   expect(await registerSource(input)).toEqual(resized);
+});
+
+it.each(['maxLines', 'maxPoints'])(
+  'changing only %s gives the segment boundaries a new revision',
+  async (field) => {
+    const input = { name: 'lines.txt', text: 'a\nb' };
+    const limits = { ...defaultLimits, [field]: 1 };
+    const imported = await registerSource(input, { limits });
+    expect(imported.revision).toEqual(expect.any(String));
+    const resized = await resizeSource(imported, defaultLimits);
+    expect(resized.revision).toEqual(expect.any(String));
+    expect(resized.revision).not.toBe(imported.revision);
+    expect(resized.total).toBe(1);
+    expect(await getSource(imported.id)).toEqual(resized);
+  }
+);
+
+it('rejects imports and resizes when the snapshot cannot be written', async () => {
+  const input = { name: 'original.txt', text: 'a\nb' };
+  const saved = await registerSource(input);
+  expect(saved.revision).toBeUndefined();
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+    throw new Error('Write failed');
+  });
+  await expect(registerSource({ ...input, name: 'new.txt' })).rejects.toThrow('Write failed');
+  await expect(resizeSource(saved, { ...defaultLimits, maxLines: 1 })).rejects.toThrow(
+    'Write failed'
+  );
+  expect(await listSources()).toEqual([saved]);
 });
 
 it('stores snapshots before practice and isolates files and revisions with identical text', async () => {

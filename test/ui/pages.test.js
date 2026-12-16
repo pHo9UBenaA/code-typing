@@ -111,6 +111,33 @@ it('links to a real lesson document and keeps input on the code surface', async 
   expect(el('entry').getAttribute('aria-label')).toBeTruthy();
 });
 
+it('ignores unknown theme values and responds to system theme changes', async () => {
+  const preference = { matches: true };
+  vi.stubGlobal('matchMedia', () => preference);
+  loadPage('index.html');
+  await mountHome(document, '?theme=unknown');
+  expect(document.documentElement.dataset.theme).toBe('dark');
+  expect(el('home-link').search).toBe('?hl=en');
+  preference.matches = false;
+  preference.onchange();
+  expect(document.documentElement.dataset.theme).toBe('light');
+});
+
+it('exposes the source shortcut destination and named icon controls', async () => {
+  loadPage('index.html');
+  await mountHome(document, '');
+  expect(el('source-title').getAttribute('tabindex')).toBe('-1');
+  expect(el('history-title').hasAttribute('tabindex')).toBe(false);
+  for (const button of [
+    el('settings'),
+    el('theme'),
+    document.querySelector('.lesson-card .info'),
+  ]) {
+    expect(button.classList.contains('icon-button')).toBe(true);
+    expect(button.title).toBe(button.getAttribute('aria-label'));
+  }
+});
+
 it('offers light mode on a dark OS and carries an explicit switch into navigation', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   loadPage('index.html');
@@ -179,7 +206,7 @@ it('removes only the selected snapshot and keeps its history and pinned referenc
     segment: 0,
     permalink,
     date: 0,
-    elapsed: 1,
+    elapsed: 1260,
     inputs: 1,
     mistakes: 0,
     corrections: 0,
@@ -187,6 +214,7 @@ it('removes only the selected snapshot and keeps its history and pinned referenc
   loadPage('index.html');
   await mountHome(document, '');
   const card = el('library').lastElementChild;
+  expect(el('history').textContent).toContain('1.3 s');
   expect(card.querySelector('a').textContent).toContain('bbbbbbb');
   expect(card.querySelector('a').textContent).toContain('1 / 1');
   expect(card.querySelector('[popover]').textContent).toContain(dir);

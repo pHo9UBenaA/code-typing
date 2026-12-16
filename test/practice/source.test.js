@@ -1,6 +1,24 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import { splitSource, checkpointKey } from '../../src/practice/source.js';
+import {
+  splitSource,
+  checkpointKey,
+  validLimits,
+  defaultLimits,
+} from '../../src/practice/source.js';
+
+it('requires two positive safe integer limits', () => {
+  expect(validLimits(null)).toBe(false);
+  for (const key of ['maxLines', 'maxPoints']) {
+    for (const value of [undefined, '3', 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      const limits = { ...defaultLimits, [key]: value };
+      expect(validLimits(limits)).toBe(false);
+      if (value !== undefined)
+        expect(() => splitSource('', limits)).toThrow('Invalid segment limits.');
+    }
+    expect(validLimits({ ...defaultLimits, [key]: Number.MAX_SAFE_INTEGER })).toBe(true);
+  }
+});
 
 it('groups whole lines and retains the final LF', () => {
   for (const [count, expected] of [
