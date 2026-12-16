@@ -46,8 +46,8 @@ Run `pnpm run check:secrets` for a standalone tracked-files scan. Disable the ho
 ## Reproduce CI tests
 
 - **Git integration:** after installing Betterleaks, run `pnpm run test:hook`. It attempts commits in a disposable repository.
-- **Browser:** run `pnpm exec playwright install --only-shell chromium firefox webkit`, then `pnpm run test:browser`. The suite builds and serves the production site and runs against all three engines. GitHub navigation uses local API fixtures, not a live repository.
-- **Mutation:** run `pnpm run test:mutation` in the repository root to reuse previous results. CI runs without a mutation cache. A full-suite score below 90% fails CI; 90% to below 95% passes with a low rating, and 95% or more rates high. Critical sources have a separate gate: undetected mutations in lesson input, progress calculation, Drive sync, local file reading, or saved lesson identity fail regardless of the overall score. Do not lower a gate or mark a survivor accepted just to make CI pass.
+- **Browser:** run `pnpm exec playwright install --only-shell chromium firefox webkit`, then `pnpm run test:browser`. The suite builds and serves the production site and runs against all three engines. GitHub navigation uses local API fixtures, not a live repository. When updating Playwright, also update the pinned Playwright image in `.github/workflows/ci.yml` to the matching version.
+- **Mutation:** run `pnpm run test:mutation` from the repository root. Local runs and CI reuse compatible Mutator snapshots and verify the full suite; a cache miss runs it from scratch. A full-suite score below 90% fails CI; 90% to below 95% passes with a low rating, and 95% or more rates high. Critical sources have a separate gate: undetected mutations in lesson input, progress calculation, Drive sync, local file reading, or saved lesson identity fail regardless of the overall score. Do not lower a gate or mark a survivor accepted just to make CI pass.
 
 ## Workflow lint
 

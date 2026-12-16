@@ -4,20 +4,18 @@ on:
   pull_request:
   push:
     branches: [main]
-  schedule:
-    - cron: '17 4 * * 1'
   workflow_dispatch:
 
-permissions:
-  contents: read
-
+permissions: {}
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  checks:
-    name: Development checks
+  quality:
+    name: Quality and security
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -35,7 +33,9 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: '1.26'
-          cache: false
+          cache-dependency-path: |
+            .github/workflows/ci.yml
+            scripts/install-betterleaks.sh
       - name: Install workflow lint tools
         run: |
           go install github.com/suzuki-shunsuke/ghalint/cmd/ghalint@v1.5.6
@@ -53,9 +53,69 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: pnpm run check:secrets history "$BASE_SHA" "$HEAD_SHA"
       - run: pnpm run ci
-      - run: pnpm exec playwright install --with-deps --only-shell chromium firefox webkit
-      - run: pnpm test
       - run: pnpm run test:hook
-      - run: pnpm run test:browser
-      - run: pnpm run test:mutation
       - run: pnpm run check:dependencies
+
+  runtime:
+    name: ${{ matrix.name }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-resolute@sha256:916c9fb63a8340822589dd5c821dae82e8012106bb8515a72f278d97f277446a
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Tests and coverage
+            suite: tests
+            timeout: 20
+          - name: Mutation tests
+            suite: mutation
+            timeout: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: package.json
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        with:
+          run_install: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+        if: matrix.suite == 'tests'
+      - run: pnpm run test:browser
+        if: matrix.suite == 'tests'
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.suite == 'mutation'
+        id: mutation-cache
+        with:
+          path: .mutator/scopes/*.json
+          key: mutator-${{ runner.arch }}-${{ hashFiles('.github/workflows/ci.yml', 'pnpm-lock.yaml', 'vite.config.mjs', 'mutator.config.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mutator-${{ runner.arch }}-${{ hashFiles('.github/workflows/ci.yml', 'pnpm-lock.yaml', 'vite.config.mjs', 'mutator.config.json') }}-
+      - run: pnpm run test:mutation
+        if: matrix.suite == 'mutation'
+        id: mutation
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && (steps.mutation.outcome == 'success' || steps.mutation.outcome == 'failure') }}
+        with:
+          path: .mutator/scopes/*.json
+          key: ${{ steps.mutation-cache.outputs.cache-primary-key }}
+
+  checks:
+    name: Development checks
+    permissions: {}
+    needs: [quality, runtime]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      QUALITY_RESULT: ${{ needs.quality.result }}
+      RUNTIME_RESULT: ${{ needs.runtime.result }}
+    steps:
+      - run: |
+          printf 'Quality and security: %s\nRuntime checks: %s\n' "$QUALITY_RESULT" "$RUNTIME_RESULT"
+          test "$QUALITY_RESULT" = success && test "$RUNTIME_RESULT" = success

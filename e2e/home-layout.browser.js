@@ -29,13 +29,14 @@ for (const width of [390, 1024]) {
     await expect(shortcut).toHaveCSS('text-decoration-line', 'underline');
     const position = () => shortcut.evaluate((link) => link.getBoundingClientRect().top + scrollY);
     const initialTop = await position();
+    const cards = page.locator('.lesson-card');
     for (let index = 1; index <= 24; index++) {
       await page.locator('#source').setInputFiles({
         name: `日本語の長いファイル名を一覧で見分けるためのサンプル-${index}.js`,
         mimeType: 'text/plain',
         buffer: Buffer.from('x'),
       });
-      await expect(page.locator('.lesson-card')).toHaveCount(index + 1);
+      await expect.poll(() => cards.count(), { intervals: [10, 25, 50, 100] }).toBe(index + 1);
     }
     expect(await position()).toBe(initialTop);
     await shortcut.click();

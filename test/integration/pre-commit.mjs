@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -7,7 +7,7 @@ import test from 'node:test';
 
 const root = resolve(import.meta.dirname, '../..');
 
-test('git commit checks the index, not unstaged fixes, before creating a commit', (t) => {
+function stagedCommitFixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'code-typing-commit-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   for (const path of [
@@ -30,7 +30,12 @@ test('git commit checks the index, not unstaged fixes, before creating a commit'
   };
   const options = { cwd, env, encoding: 'utf8' };
   const git = (...args) => execFileSync('git', args, options);
-  const commit = () => spawnSync('git', ['commit', '-m', 'Check staged files'], options);
+  const commit = () =>
+    new Promise((resolve) => {
+      execFile('git', ['commit', '-m', 'Check staged files'], options, (error, stdout, stderr) => {
+        resolve({ status: error ? error.code : 0, output: stdout + stderr });
+      });
+    });
   git('init', '-q');
   git('config', 'core.hooksPath', '.githooks');
   git('config', 'user.name', 'Hook Test');
@@ -40,23 +45,39 @@ test('git commit checks the index, not unstaged fixes, before creating a commit'
     "import { expect, it } from 'vitest';\nimport { example } from './example.ts';\n\nit('exports one', () => expect(example, 'invalid example').toBe(1));\n"
   );
   const source = join(cwd, 'example.ts');
-  const fixed = 'export const example = 1;\n';
-  for (const [staged, diagnostic] of [
-    [`const unused = 1;\n${fixed}`, 'no-unused-vars'],
-    ['export const example = 0;\n', 'invalid example'],
-  ]) {
-    writeFileSync(source, staged);
-    git('add', '.');
-    writeFileSync(source, fixed);
-    const result = commit();
-    const output = result.stdout + result.stderr;
-    assert.equal(result.status, 1, output);
-    assert.ok(output.includes(diagnostic), output);
-    assert.equal(git('show', ':example.ts'), staged);
-    assert.equal(readFileSync(source, 'utf8'), fixed);
-  }
-  git('add', 'example.ts');
-  const result = commit();
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(git('show', 'HEAD:example.ts'), fixed);
+  return { source, git, commit };
+}
+
+const fixed = 'export const example = 1;\n';
+
+async function rejectUnstagedFix(t, staged, diagnostic) {
+  const { source, git, commit } = stagedCommitFixture(t);
+  writeFileSync(source, staged);
+  git('add', '.');
+  writeFileSync(source, fixed);
+  const { status, output } = await commit();
+  assert.equal(status, 1, output);
+  assert.ok(output.includes(diagnostic), output);
+  assert.equal(git('show', ':example.ts'), staged);
+  assert.equal(readFileSync(source, 'utf8'), fixed);
+  return { git, commit };
+}
+
+test('git commit checks the index, not unstaged fixes', { concurrency: true }, async (t) => {
+  await Promise.all([
+    t.test('rejects a staged lint violation', (caseTest) =>
+      rejectUnstagedFix(caseTest, `const unused = 1;\n${fixed}`, 'no-unused-vars')
+    ),
+    t.test('rejects a failing staged test, then commits the staged repair', async (caseTest) => {
+      const { git, commit } = await rejectUnstagedFix(
+        caseTest,
+        'export const example = 0;\n',
+        'invalid example'
+      );
+      git('add', 'example.ts');
+      const { status, output } = await commit();
+      assert.equal(status, 0, output);
+      assert.equal(git('show', 'HEAD:example.ts'), fixed);
+    }),
+  ]);
 });

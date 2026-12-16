@@ -45,7 +45,11 @@ for (const [name, code, expected, mode] of [
     await file.click();
     await expect(page.locator('#active-segment')).toHaveText(new RegExp(` · ${mode}$`));
     await expect(page.locator('#code')).toHaveText(code, { useInnerText: false });
-    for (const char of expected) await page.locator('#entry').press(char === '\n' ? 'Enter' : char);
+    const entry = page.locator('#entry');
+    for (const input of expected.split(/(\n)/)) {
+      if (input === '\n') await entry.press('Enter');
+      else await entry.pressSequentially(input);
+    }
     await expect(page.locator('#saved')).toHaveText('Saved in this browser.');
     await page.reload();
     await expect(page.locator('#progress')).toHaveText('1 / 1 segments saved');

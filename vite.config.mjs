@@ -12,6 +12,7 @@ export default defineConfig({
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: { rolldownOptions: { input: ['index.html', 'lessons.html', 'lesson.html'] } },
   test: {
+    maxWorkers: '50%',
     restoreMocks: true,
     unstubGlobals: true,
     projects: [
