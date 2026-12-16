@@ -1,4 +1,11 @@
-import { defineConfig } from 'vitest/config';
+import { playwright } from '@vitest/browser-playwright';
+import { configDefaults, defineConfig } from 'vitest/config';
+
+const browserTests = [
+  'test/ui/**/*.test.js',
+  'test/data/{indexeddb-history,library,syntax-worker}.test.js',
+  'test/practice/syntax.test.js',
+];
 
 export default defineConfig({
   base: './',
@@ -7,6 +14,36 @@ export default defineConfig({
   test: {
     restoreMocks: true,
     unstubGlobals: true,
+    projects: [
+      {
+        extends: true,
+        test: { name: 'node', exclude: [...configDefaults.exclude, ...browserTests] },
+      },
+      {
+        extends: true,
+        optimizeDeps: {
+          include: [
+            'fast-check',
+            'preact',
+            'preact/hooks',
+            'preact/jsx-dev-runtime',
+            'web-tree-sitter',
+          ],
+          rolldownOptions: { transform: { jsx: { importSource: 'preact' } } },
+        },
+        test: {
+          name: 'browser',
+          include: browserTests,
+          setupFiles: ['test/browser-setup.js'],
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: 'chromium' }],
+          },
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
       include: ['{src,scripts}/**/*.{js,jsx,mjs,ts,tsx,mts}'],

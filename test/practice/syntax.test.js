@@ -1,17 +1,14 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import { resolve } from 'node:path';
+import core from 'web-tree-sitter/web-tree-sitter.wasm?url';
+import javascript from 'tree-sitter-javascript/tree-sitter-javascript.wasm?url';
+import typescript from 'tree-sitter-typescript/tree-sitter-typescript.wasm?url';
+import python from 'tree-sitter-python/tree-sitter-python.wasm?url';
 import { analyzeSource } from '../../src/syntax/analyze.js';
 import { lessonLanguage, projectSegments } from '../../src/practice/options.js';
 
-const core = resolve('node_modules/web-tree-sitter/web-tree-sitter.wasm');
-const analyze = (text, language) =>
-  analyzeSource(
-    text,
-    core,
-    resolve(`node_modules/tree-sitter-${language}/tree-sitter-${language}.wasm`),
-    language
-  );
+const grammars = { javascript, typescript, python };
+const analyze = (text, language) => analyzeSource(text, core, grammars[language], language);
 const target = (segments) => segments.map((segment) => segment.target).join('');
 
 it.each([

@@ -1,15 +1,11 @@
-// @vitest-environment happy-dom
-import { loadPage } from './load-page.js';
-import { beforeEach, expect, it, vi } from 'vitest';
-import { Window } from 'happy-dom';
-import { IDBFactory } from 'fake-indexeddb';
+import { createPageWindow, loadPage } from './load-page.js';
+import { expect, it, vi } from 'vitest';
 import { loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
 import { registerSource, listSources } from '../../src/data/library.js';
 import { mountHome } from '../../src/ui/home/page.jsx';
 import { mountPractice } from '../../src/ui/practice/page.jsx';
 
 const el = (id) => document.getElementById(id);
-beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
 
 it.each(['index.html', 'lesson.html'])('uses the brand as the only header link on %s', (file) => {
   loadPage(file);
@@ -131,7 +127,7 @@ it('offers light mode on a dark OS and carries an explicit switch into navigatio
 });
 
 it('refreshes cached history on Back, including when storage is unavailable', async () => {
-  const window = new Window();
+  const window = createPageWindow();
   const { document } = window;
   const el = (id) => document.getElementById(id);
   loadPage('index.html', document);

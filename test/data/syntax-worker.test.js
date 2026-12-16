@@ -1,8 +1,17 @@
 import { expect, it, vi } from 'vitest';
-import { resolve } from 'node:path';
+import coreURL from 'web-tree-sitter/web-tree-sitter.wasm?url';
+import grammarURL from 'tree-sitter-javascript/tree-sitter-javascript.wasm?url';
 import { loadRanges } from '../../src/syntax/load.js';
 
-it('analyzes only explicitly selected syntax in a worker and reports parse failure without partial ranges', async () => {
+it('loads the selected grammar in a real worker and rejects partial parses', async () => {
+  await expect(loadRanges('/*x*/y;', 'javascript')).resolves.toEqual({
+    comments: [[0, 5]],
+    terminators: [[6, 7]],
+  });
+  await expect(loadRanges('let =', 'javascript')).rejects.toThrow('Analysis unavailable');
+});
+
+it('returns ranges or a null failure through the worker message handler', async () => {
   const postMessage = vi.fn();
   vi.stubGlobal('self', { postMessage });
   await import('../../src/syntax/worker.js');
@@ -11,8 +20,8 @@ it('analyzes only explicitly selected syntax in a worker and reports parse failu
       data: {
         text,
         language: 'javascript',
-        coreURL: resolve('node_modules/web-tree-sitter/web-tree-sitter.wasm'),
-        grammarURL: resolve('node_modules/tree-sitter-javascript/tree-sitter-javascript.wasm'),
+        coreURL,
+        grammarURL,
       },
     });
   await parse('/*x*/y;');

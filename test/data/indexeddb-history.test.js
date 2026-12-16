@@ -1,8 +1,5 @@
-import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { clearHistory, loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
-
-beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
 
 it('retries idempotently and clears results with their checkpoints', async () => {
   const row = { id: 'one', fileKey: 'v1:key', segment: 1 };

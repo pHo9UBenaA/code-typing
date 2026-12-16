@@ -1,13 +1,10 @@
-// @vitest-environment happy-dom
 import { loadPage } from './load-page.js';
 import { expect, it, vi } from 'vitest';
-import { IDBFactory } from 'fake-indexeddb';
 import { mountPractice } from '../../src/ui/practice/page.jsx';
 
 const byId = (id) => document.getElementById(id);
 
 it('uses the URL language across file validation, practice, history and deletion', async () => {
-  vi.stubGlobal('indexedDB', new IDBFactory());
   try {
     loadPage('index.html');
     window.history.replaceState(null, '', '/?hl=ja-JP');

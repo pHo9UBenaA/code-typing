@@ -1,11 +1,7 @@
-// @vitest-environment happy-dom
-import { beforeEach, expect, it, vi } from 'vitest';
-import { IDBFactory } from 'fake-indexeddb';
+import { expect, it } from 'vitest';
 import { mountHome } from '../../src/ui/home/page.jsx';
 import { mountPractice } from '../../src/ui/practice/page.jsx';
 import { loadPage } from './load-page.js';
-
-beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
 
 it.each(['home', 'practice'])('keeps names and instructions for the %s controls', async (page) => {
   if (page === 'home') {

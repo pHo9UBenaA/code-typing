@@ -34,13 +34,13 @@
   "devDependencies": {
     "@mizchi/mutator": "catalog:",
     "@playwright/test": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
-    "fake-indexeddb": "catalog:",
     "fast-check": "catalog:",
-    "happy-dom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-plugin-react-doctor": "catalog:",
+    "playwright": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },

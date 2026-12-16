@@ -1,17 +1,18 @@
-// @vitest-environment happy-dom
 import { loadPage } from './load-page.js';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { IDBFactory } from 'fake-indexeddb';
 import { registerSource } from '../../src/data/library.js';
 import { mountHome } from '../../src/ui/home/page.jsx';
 import { mountPractice } from '../../src/ui/practice/page.jsx';
 import * as historyStore from '../../src/data/indexeddb-history.js';
 import { loadHistory } from '../../src/data/indexeddb-history.js';
 
+vi.mock('../../src/data/indexeddb-history.js', { spy: true });
+
 const el = (id) => document.getElementById(id);
 
 beforeEach(() => {
-  vi.stubGlobal('indexedDB', new IDBFactory());
+  vi.mocked(historyStore.loadHistory).mockReset();
+  vi.mocked(historyStore.saveResult).mockReset();
   loadPage('lesson.html');
 });
 
@@ -68,7 +69,7 @@ it('starts in system appearance and can switch either way without losing the les
 
 it('keeps keyboard focus on settings when the initial lesson finishes loading', async () => {
   const history = Promise.withResolvers();
-  vi.spyOn(historyStore, 'loadHistory').mockReturnValueOnce(history.promise);
+  vi.mocked(historyStore.loadHistory).mockReturnValueOnce(history.promise);
   const loading = mountPractice(document, '', '#example-filter');
   el('settings').focus();
   history.resolve([]);
@@ -192,7 +193,7 @@ it('does not mark a newer, failed attempt as saved when an earlier attempt succe
   await selectFile('x');
   const first = Promise.withResolvers();
   const save = vi
-    .spyOn(historyStore, 'saveResult')
+    .mocked(historyStore.saveResult)
     .mockImplementationOnce(() => first.promise)
     .mockRejectedValueOnce(new Error('second attempt failed'));
   type('x');
@@ -201,7 +202,7 @@ it('does not mark a newer, failed attempt as saved when an earlier attempt succe
   type('x');
   await vi.waitFor(() => expect(el('retry').hidden).toBe(false));
   const record = save.mock.calls[0][0];
-  vi.spyOn(historyStore, 'loadHistory').mockResolvedValue([record]);
+  vi.mocked(historyStore.loadHistory).mockResolvedValue([record]);
   first.resolve();
   await vi.waitFor(() => expect(el('progress').textContent).toBe('1 / 1 segments saved'));
   expect(el('saved').textContent).toBe('Not saved. Local history was not updated.');
@@ -211,7 +212,7 @@ it('does not mark a newer, failed attempt as saved when an earlier attempt succe
 it('does not overwrite the latest result when an earlier save fails late', async () => {
   await selectFile('x');
   const first = Promise.withResolvers();
-  vi.spyOn(historyStore, 'saveResult').mockImplementationOnce(() => first.promise);
+  vi.mocked(historyStore.saveResult).mockImplementationOnce(() => first.promise);
   type('x');
   expect(el('saved').textContent).toBe('Saving…');
   el('finish').click();

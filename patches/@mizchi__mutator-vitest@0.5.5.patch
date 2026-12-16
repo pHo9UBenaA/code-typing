@@ -1,0 +1,38 @@
+diff --git a/dist/setup.js b/dist/setup.js
+index e07f5c51bd098882de4fcac7bd1e9ed04b1160c2..98287905a647b7be55779d3796fc823b787448a2 100644
+--- a/dist/setup.js
++++ b/dist/setup.js
+@@ -1,9 +1,11 @@
+ // Worker-side setup file injected in front of the project's setupFiles.
+ // Self-contained on purpose: it is evaluated inside the test worker.
+-import { constants } from 'node:fs';
+-import { createRequire, syncBuiltinESMExports } from 'node:module';
+-import { resolve } from 'node:path';
+-import { fileURLToPath } from 'node:url';
++// Browser workers collect mutation hits but have no Node process, filesystem or environment.
++const node = globalThis.process?.getBuiltinModule;
++const { constants } = node?.('node:fs') ?? {};
++const { createRequire, syncBuiltinESMExports } = node?.('node:module') ?? {};
++const { resolve } = node?.('node:path') ?? {};
++const { fileURLToPath } = node?.('node:url') ?? {};
+ import { afterAll, afterEach, beforeEach, inject } from 'vitest';
+ const config = inject('mutator');
+ // Typed against core's constant, not imported from it: core may itself be a mutation target.
+@@ -50,7 +52,7 @@ function recordSpawn(name, args) {
+         // Recording must never break the test.
+     }
+ }
+-if (ns.collect) {
++if (ns.collect && node) {
+     const childProcess = createRequire(import.meta.url)('node:child_process');
+     for (const name of SPAWNERS) {
+         // Re-wrap the original: a reused worker must not stack wrappers.
+@@ -214,7 +216,7 @@ function trackEnvironment() {
+         },
+     });
+ }
+-if (ns.collect) {
++if (ns.collect && node) {
+     trackFileReads();
+     trackEnvironment();
+ }

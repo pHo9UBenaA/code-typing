@@ -15,6 +15,7 @@ test('git commit checks the index, not unstaged fixes, before creating a commit'
     '.gitignore',
     '.oxfmtrc.json',
     'package.json',
+    'patches',
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
     'scripts',

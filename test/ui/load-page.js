@@ -1,7 +1,15 @@
-import { readFileSync } from 'node:fs';
+import home from '../../index.html?raw';
+import lesson from '../../lesson.html?raw';
+
+const pages = { 'index.html': home, 'lesson.html': lesson };
 
 export function loadPage(file, document = globalThis.document) {
-  const page = document.createElement('html');
-  page.innerHTML = readFileSync(file, 'utf8');
-  document.body.replaceWith(page.querySelector('body'));
+  const page = new DOMParser().parseFromString(pages[file], 'text/html');
+  document.body.replaceWith(document.importNode(page.body, true));
+}
+
+export function createPageWindow() {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  return frame.contentWindow;
 }

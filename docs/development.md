@@ -6,6 +6,7 @@ From the repository root:
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm exec playwright install --only-shell chromium
 pnpm run ci
 pnpm test
 pnpm run check:dependencies

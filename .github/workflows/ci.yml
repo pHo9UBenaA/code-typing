@@ -53,9 +53,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: pnpm run check:secrets history "$BASE_SHA" "$HEAD_SHA"
       - run: pnpm run ci
+      - run: pnpm exec playwright install --with-deps --only-shell chromium firefox webkit
       - run: pnpm test
       - run: pnpm run test:hook
-      - run: pnpm exec playwright install --with-deps --only-shell chromium firefox webkit
       - run: pnpm run test:browser
       - run: pnpm run test:mutation
       - run: pnpm run check:dependencies

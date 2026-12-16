@@ -1,8 +1,5 @@
-// @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { IDBFactory } from 'fake-indexeddb';
-import { Window } from 'happy-dom';
-import { loadPage } from './load-page.js';
+import { createPageWindow, loadPage } from './load-page.js';
 import { mountHome } from '../../src/ui/home/page.jsx';
 import { mountPractice } from '../../src/ui/practice/page.jsx';
 import { loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
@@ -11,11 +8,9 @@ import { loadRanges } from '../../src/syntax/load.js';
 vi.mock('../../src/syntax/load.js', () => ({ loadRanges: vi.fn() }));
 beforeEach(() => {
   vi.mocked(loadRanges).mockReset();
-  localStorage.clear();
 });
 const el = (id) => document.getElementById(id);
 async function mount(name, text) {
-  vi.stubGlobal('indexedDB', new IDBFactory());
   const source = await registerSource({ name, text });
   loadPage('lesson.html');
   await mountPractice(document, '', `#${source.id}`);
@@ -201,7 +196,7 @@ it('removes a fully skipped segment from numbering without treating the whole fi
 });
 
 it('restores the visible settings after Back and synchronizes them when storage changes', async () => {
-  const view = new Window();
+  const view = createPageWindow();
   loadPage('index.html', view.document);
   await mountHome(view.document, '');
   const comments = view.document.getElementById('skip-comments');
@@ -215,10 +210,10 @@ it('restores the visible settings after Back and synchronizes them when storage 
 });
 
 it('allows practice when browser storage denies access to preferences', async () => {
-  const read = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+  const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new DOMException('Storage disabled', 'SecurityError');
   });
-  const write = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new DOMException('Storage disabled', 'SecurityError');
   });
   try {

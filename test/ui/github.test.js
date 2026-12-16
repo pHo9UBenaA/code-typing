@@ -1,7 +1,4 @@
-// @vitest-environment happy-dom
 import { loadPage } from './load-page.js';
-import { createHash } from 'node:crypto';
-import { IDBFactory } from 'fake-indexeddb';
 import { expect, it, vi } from 'vitest';
 import { mountHome } from '../../src/ui/home/page.jsx';
 import { mountPractice } from '../../src/ui/practice/page.jsx';
@@ -12,7 +9,6 @@ const repo = 'https://github.com/octo/demo';
 const commit = '1'.repeat(40),
   tree = '2'.repeat(40);
 async function mount(request) {
-  vi.stubGlobal('indexedDB', new IDBFactory());
   vi.stubGlobal('fetch', request);
   loadPage('index.html');
   await mountHome(document, '?hl=ja');
@@ -24,9 +20,9 @@ async function open(url) {
 }
 it('opens the selected pinned file, treats markup as text, and reopens its version from history', async () => {
   const text = '<img>';
-  const sha = createHash('sha1')
-    .update('blob 5\0' + text)
-    .digest('hex');
+  const sha = new Uint8Array(
+    await crypto.subtle.digest('SHA-1', new TextEncoder().encode('blob 5\0' + text))
+  ).toHex();
   const request = vi.fn(async (url) => {
     if (url.endsWith('/commits?per_page=1'))
       return Response.json([{ sha: commit, commit: { tree: { sha: tree } } }]);

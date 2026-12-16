@@ -1,8 +1,6 @@
-import { beforeEach, expect, it, vi } from 'vitest';
-import { IDBFactory } from 'fake-indexeddb';
+import { expect, it } from 'vitest';
 import { registerSource, listSources, forgetSource, getSource } from '../../src/data/library.js';
 
-beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
 it('preserves existing results when adding the snapshot store to an older profile', async () => {
   const request = indexedDB.open('code-typing', 1);
   request.onupgradeneeded = () =>
