@@ -1,3 +1,4 @@
+import { modeKey, modeOptions } from '../../practice/mode.js';
 import gear from '../icons/gear.svg?raw';
 
 const storageKey = 'code-typing:practice-mode';
@@ -12,7 +13,7 @@ export function practiceSettings(view, redraw) {
     } catch {
       return;
     }
-    const next = ['both', 'comments', 'terminators'].includes(saved) ? saved : undefined;
+    const next = modeKey(modeOptions(saved));
     if (next === mode) return;
     mode = next;
     redraw();
@@ -23,14 +24,8 @@ export function practiceSettings(view, redraw) {
     get saveFailed() {
       return saveFailed;
     },
-    set(comments, terminators) {
-      mode = comments
-        ? terminators
-          ? 'both'
-          : 'comments'
-        : terminators
-          ? 'terminators'
-          : undefined;
+    set(change) {
+      mode = modeKey({ ...modeOptions(mode), ...change });
       try {
         if (mode) view.localStorage.setItem(storageKey, mode);
         else view.localStorage.removeItem(storageKey);
@@ -52,9 +47,7 @@ export function practiceSettings(view, redraw) {
 }
 
 export function Settings({ settings, t }) {
-  const mode = settings.readMode();
-  const comments = mode === 'both' || mode === 'comments';
-  const terminators = mode === 'both' || mode === 'terminators';
+  const { comments, terminators, skipEnter, typeIndent } = modeOptions(settings.readMode());
   const title = t('Practice settings');
   return (
     <>
@@ -76,7 +69,7 @@ export function Settings({ settings, t }) {
               autocomplete="off"
               autofocus
               checked={comments}
-              onChange={(e) => settings.set(e.currentTarget.checked, terminators)}
+              onChange={(e) => settings.set({ comments: e.currentTarget.checked })}
             />
             <span>{t('Skip comments')}</span>
           </label>
@@ -86,13 +79,33 @@ export function Settings({ settings, t }) {
               type="checkbox"
               autocomplete="off"
               checked={terminators}
-              onChange={(e) => settings.set(comments, e.currentTarget.checked)}
+              onChange={(e) => settings.set({ terminators: e.currentTarget.checked })}
             />
             <span>{t('Skip statement semicolons')}</span>
           </label>
+          <label>
+            <input
+              id="skip-enter"
+              type="checkbox"
+              autocomplete="off"
+              checked={skipEnter}
+              onChange={(e) => settings.set({ skipEnter: e.currentTarget.checked })}
+            />
+            <span>{t('Skip Enter')}</span>
+          </label>
+          <label>
+            <input
+              id="skip-indentation"
+              type="checkbox"
+              autocomplete="off"
+              checked={!typeIndent}
+              onChange={(e) => settings.set({ typeIndent: !e.currentTarget.checked })}
+            />
+            <span>{t('Skip indentation')}</span>
+          </label>
           <p class="settings-hint">
             {t(
-              'Applies the next time you start practice in a supported file. Semicolon skipping applies only to JavaScript and TypeScript.'
+              'Applies the next time you start practice. Comment skipping supports JavaScript, TypeScript and Python. Semicolon skipping supports JavaScript and TypeScript.'
             )}
           </p>
           <p class="settings-notice" role="status">

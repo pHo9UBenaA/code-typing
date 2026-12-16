@@ -10,7 +10,7 @@ Appearance follows the system color scheme by default; learners can switch to li
 
 Split the LF-normalized file into source segments. Each segment contains at most 20 source lines and 1,000 Unicode code points. Take as many whole lines as fit both limits, counting LF with the preceding line. Only split within a line if that line alone exceeds the character limit. Keep blank lines and the final LF; concatenating the nonempty source segments must reproduce the normalized file exactly. Test 20 and 21 short lines, a single overlong line, and 10,000 short lines (500 segments when each group of 20 fits).
 
-Display each source segment with its indentation intact. The typing cursor skips leading spaces and horizontal tabs on each source line. Those characters are not part of the typing target and do not count as inputs. For `    return x;`, start at `r` and require the space between `return` and `x`. Keep blank and indentation-only lines in the display, but skip their LF without requiring another Enter. The LF ending a nonblank line and whitespace inside that line remain in the target. Apply this rule to the original line, not to the start of each segment: if an overlong line is split, skip only whitespace that belongs to its original indentation. Omit segments with no typing target from selection and progress without creating a result. If none remain, explain that the file has nothing to type.
+Display each source segment with its indentation intact. By default, the cursor skips leading spaces and tabs and requires Enter at the end of each nonblank line that has an LF. In **Practice settings**, turn off **Skip indentation** to type those spaces and tabs, or turn on **Skip Enter** to advance without typing LF. These settings work independently for every file type and take effect from the next segment you start. Blank and indentation-only lines are always skipped; whitespace between words is always required. Apply this rule to the original line, not to the start of each segment: if an overlong line is split, skip only whitespace that belongs to its original indentation. Omit segments with no typing target from selection and progress without creating a result. If none remain, explain that the file has nothing to type.
 
 Let the learner choose a practice segment by line range. Show the current segment out of the total and its source lines; distinguish multiple parts of a long line. After a segment, show its result separately from file progress and offer the next segment or stop. Repeating a segment is another lesson result, not another segment of file progress.
 
@@ -18,7 +18,7 @@ Automatically remember completed segments in this browser profile without a save
 
 ### Optional syntax targets
 
-Use **Practice settings** in the header to set what to skip. Both options are initially off and are saved in this browser. Changes apply to the next practice in supported lessons without changing the active segment or earlier results.
+Use **Practice settings** in the header to set what to skip. Both syntax options are initially off and are saved in this browser. Changes apply to the next practice in supported lessons without changing the active segment or earlier results.
 
 | File extension (case-insensitive)       | Skip comments | Skip statement semicolons |
 | --------------------------------------- | ------------- | ------------------------- |
@@ -26,7 +26,7 @@ Use **Practice settings** in the header to set what to skip. Both options are in
 | `.ts`, `.mts`, `.cts`                   | Yes           | Yes                       |
 | `.py`                                   | Yes           | No                        |
 
-Other extensions, including `.tsx`, use full text. Skipped text remains visible but does not require typing or affect WPM. Comment markers in strings and Python docstrings remain targets. JavaScript and TypeScript can skip explicit semicolons ending recognized statements or declarations, not `for` header separators, empty statements, or type-member separators. A line containing only omitted syntax and whitespace needs no Enter; a line with code still ends with its original LF. Whitespace separating code from omitted text at a line edge does not need typing.
+Other extensions, including `.tsx`, do not support syntax skipping. Skipped text remains visible but does not require typing or affect WPM. Comment markers in strings and Python docstrings remain targets. JavaScript and TypeScript can skip explicit semicolons ending recognized statements or declarations, not `for` header separators, empty statements, or type-member separators. A line containing only omitted syntax and whitespace needs no Enter; a line with code still requires its original LF unless **Skip Enter** is on. Whitespace separating code from omitted text at a line edge does not need typing.
 
 If no targets remain or syntax analysis fails, change the options or turn them off to continue. Progress and history totals are separate for full text and each option combination. The library card always shows full-text progress.
 

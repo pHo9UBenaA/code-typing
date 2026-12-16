@@ -1,5 +1,6 @@
 import { render } from 'preact';
-import { lessonLanguage, modeLabel } from '../../practice/options.js';
+import { modeLabel, modeOptions } from '../../practice/mode.js';
+import { lessonLanguage } from '../../practice/options.js';
 import { applicableMode, lessonOptions } from './options.js';
 import { fileProgress, wordsPerMinute } from '../../practice/progress.js';
 import { example, getSource } from '../../data/library.js';
@@ -87,7 +88,7 @@ export async function mountPractice(document, search, hash = '') {
             </span>
             <span id="active-segment">
               {active && segmentLabel(active, index)}
-              {active && mode && ` · ${t(modeLabel(mode))}`}
+              {active && mode && ` · ${modeLabel(mode, t)}`}
             </span>
           </div>
           <div id="segment-setup" hidden={!!active}>
@@ -171,7 +172,8 @@ export async function mountPractice(document, search, hash = '') {
       return;
     }
     configure([]);
-    optionsNotice = t('Analyzing syntax…');
+    const { comments, terminators } = modeOptions(mode);
+    if (comments || terminators) optionsNotice = t('Analyzing syntax…');
     redraw();
     try {
       const projected = await options.project(mode);

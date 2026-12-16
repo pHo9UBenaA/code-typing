@@ -4,7 +4,7 @@ import { clearHistory, loadHistory } from '../../data/indexeddb-history.js';
 import { historyTotals, wordsPerMinute } from '../../practice/progress.js';
 import { mountPage, describe } from '../shared/page.jsx';
 import { example, registerSource, listSources, forgetSource } from '../../data/library.js';
-import { modeLabel } from '../../practice/options.js';
+import { modeLabel } from '../../practice/mode.js';
 import { SourceError } from '../../practice/source.js';
 import { LessonCard } from '../shared/lesson-cards.jsx';
 import { createPicker, SourcePicker } from './source-picker.jsx';
@@ -19,7 +19,7 @@ function History({ records, sources, page, notice, onClear }) {
     });
     return !mode && groups.size === 1
       ? summary
-      : `${t(mode ? modeLabel(mode) : 'Full text')}: ${summary}`;
+      : `${mode ? modeLabel(mode, t) : t('Full text')}: ${summary}`;
   });
   return (
     <section aria-labelledby="history-title">
@@ -36,7 +36,7 @@ function History({ records, sources, page, notice, onClear }) {
           .map((row) => (
             <li key={row.id}>
               {`${new Date(row.date).toLocaleString(language)} — ${describe(row, t)} · ${wordsPerMinute(row) ?? '—'} WPM`}
-              {row.mode && ` · ${t(modeLabel(row.mode))}`}
+              {row.mode && ` · ${modeLabel(row.mode, t)}`}
               {isPinnedGitHubFile(row.permalink) && (
                 <>
                   {' '}

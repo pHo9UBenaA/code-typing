@@ -73,6 +73,14 @@ it.each([
   expect(target(projectSegments(text, [[from, from + 7]]))).toBe(expected);
 });
 
+it('types original indentation before an omitted comment but skips the comment separator', () => {
+  const text = ' /*hint*/ x\n  x /*hint*/\n  /*hint*/\n';
+  const ranges = [...text.matchAll(/\/\*hint\*\//g)].map(({ index }) => [index, index + 8]);
+  expect(target(projectSegments(text, ranges, { typeIndent: true, skipEnter: true }))).toBe(
+    ' x  x'
+  );
+});
+
 it('treats a JS hashbang as a comment but not a hashbang in a string', async () => {
   const text = '#!/usr/bin/env node\nconsole.log("#!");';
   const { comments } = await analyze(text, 'javascript');
@@ -99,11 +107,17 @@ it('preserves display and input offsets for comments crossing segments and Unico
     fc.property(
       fc.integer({ min: 18, max: 24 }),
       fc.integer({ min: 998, max: 1010 }),
-      (lines, length) => {
+      fc.boolean(),
+      fc.boolean(),
+      (lines, length, typeIndent, skipEnter) => {
         const comment = '/*' + ('🐈'.repeat(length) + '\n').repeat(lines) + '*/';
         const text = '  a(); ' + comment + '\n  b();';
-        const segments = projectSegments(text, [[7, 7 + comment.length]]);
-        expect(target(segments)).toBe('a();\nb();');
+        const segments = projectSegments(text, [[7, 7 + comment.length]], {
+          typeIndent,
+          skipEnter,
+        });
+        const indent = typeIndent ? '  ' : '';
+        expect(target(segments)).toBe(`${indent}a();${skipEnter ? '' : '\n'}${indent}b();`);
         expect(
           segments
             .flatMap((s) => s.lines)

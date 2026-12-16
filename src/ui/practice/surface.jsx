@@ -48,9 +48,7 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
         />
       </div>
       <div id="practice-actions" hidden={finished}>
-        <p id="hint">
-          {t('Press Enter after a code line. Blank lines and indentation are skipped.')}
-        </p>
+        <p id="hint">{t('Type the highlighted character. Blank lines are skipped.')}</p>
         <button
           id="tab"
           hidden={!segment?.target.includes('\t')}

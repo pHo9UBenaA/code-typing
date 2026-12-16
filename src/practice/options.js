@@ -28,17 +28,21 @@ function markSkippedText(text, ranges) {
       skipped.fill(1, start, end);
       continue;
     }
-    if (skipped.subarray(start, first).includes(1)) skipped.fill(1, start, first);
+    const firstOmitted = skipped.subarray(start, first).indexOf(1);
+    if (firstOmitted !== -1) skipped.fill(1, start + firstOmitted, first);
     if (skipped.subarray(last + 1, end).includes(1)) skipped.fill(1, last + 1, end);
     if (text[end - 1] === '\n') skipped[end - 1] = 0;
   }
   return skipped;
 }
 
-export function projectSegments(text, ranges) {
-  const segments = splitSource(text);
-  if (!ranges.length) return segments;
+export function projectSegments(text, ranges, { typeIndent = false, skipEnter = false } = {}) {
+  const segments = splitSource(text, { typeIndent });
+  if (!ranges.length && !skipEnter) return segments;
   const skipped = markSkippedText(text, ranges);
+  if (skipEnter) {
+    for (const newline of text.matchAll(/\n/g)) skipped[newline.index] = 1;
+  }
   let offset = 0;
   return segments.map((segment) => {
     const lines = segment.lines.map((line) => {
@@ -57,10 +61,4 @@ export function projectSegments(text, ranges) {
       .join('');
     return { lines, target };
   });
-}
-
-export function modeLabel(mode) {
-  if (mode === 'comments') return 'Skip comments';
-  if (mode === 'terminators') return 'Skip statement semicolons';
-  return 'Skip comments and statement semicolons';
 }

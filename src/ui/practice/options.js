@@ -1,9 +1,14 @@
 import { projectSegments } from '../../practice/options.js';
 
+import { modeKey, modeOptions } from '../../practice/mode.js';
+
 export function applicableMode(preference, language) {
-  if (!language) return undefined;
-  if (language !== 'python') return preference;
-  return preference === 'comments' || preference === 'both' ? 'comments' : undefined;
+  const options = modeOptions(preference);
+  return modeKey({
+    ...options,
+    comments: language && options.comments,
+    terminators: language && language !== 'python' && options.terminators,
+  });
 }
 
 export function lessonOptions(text, language) {
@@ -13,6 +18,8 @@ export function lessonOptions(text, language) {
   return {
     full,
     async project(mode) {
+      const options = modeOptions(mode);
+      if (!options.comments && !options.terminators) return projectSegments(text, [], options);
       analysis ??= import('../../syntax/load.js')
         .then(({ loadRanges }) => loadRanges(text, language))
         .catch((error) => {
@@ -21,12 +28,12 @@ export function lessonOptions(text, language) {
         });
       const { comments, terminators } = await analysis;
       const skipped =
-        mode === 'both'
+        options.comments && options.terminators
           ? [...comments, ...terminators]
-          : mode === 'comments'
+          : options.comments
             ? comments
             : terminators;
-      return projectSegments(text, skipped);
+      return projectSegments(text, skipped, options);
     },
   };
 }

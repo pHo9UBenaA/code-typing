@@ -22,6 +22,32 @@ async function toggle(option) {
   await vi.waitFor(() => expect(el('options-notice').textContent).not.toBe('Analyzing syntax…'));
 }
 
+it.each([
+  [false, true, 'a b\nc\n'],
+  [true, true, 'a bc'],
+  [false, false, '  a b\n\tc\n'],
+  [true, false, '  a b\tc'],
+])(
+  'practices plain text with skip Enter=%s and skip indentation=%s',
+  async (enter, indent, target) => {
+    const text = '  a b\n \t\n\tc\n';
+    await mount('example.txt', text);
+    expect(el('skip-enter').checked).toBe(false);
+    expect(el('skip-indentation').checked).toBe(true);
+    if (enter) await toggle('skip-enter');
+    if (!indent) await toggle('skip-indentation');
+    el('start').click();
+    expect(el('code').textContent).toBe(text);
+    type(target);
+    await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
+    expect((await loadHistory())[0].inputs).toBe(target.length);
+    expect(loadRanges).not.toHaveBeenCalled();
+    el('finish').click();
+    await toggle('skip-enter');
+    expect(el('progress').textContent).toBe('0 / 1 segments saved');
+  }
+);
+
 function type(text) {
   el('entry').dispatchEvent(
     new InputEvent('beforeinput', { inputType: 'insertText', data: text, cancelable: true })
