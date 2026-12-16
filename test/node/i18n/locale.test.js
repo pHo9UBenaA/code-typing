@@ -26,9 +26,7 @@ it('never treats an arbitrary query value as a module or locale name', () => {
 });
 
 it('translates every static label and preserves each interpolation field', () => {
-  const html = ['index.html', 'lessons.html', 'lesson.html']
-    .map((file) => readFileSync(file, 'utf8'))
-    .join('\n');
+  const html = ['index.html', 'lesson.html'].map((file) => readFileSync(file, 'utf8')).join('\n');
   for (const [, label] of html.matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) {
     expect(japanese[label], label).toBeTruthy();
   }

@@ -7,7 +7,7 @@ export default defineConfig({
   optimizeDeps: {
     rolldownOptions: { transform: { jsx: { importSource: 'preact' } } },
   },
-  build: { rolldownOptions: { input: ['index.html', 'lessons.html', 'lesson.html'] } },
+  build: { rolldownOptions: { input: ['index.html', 'lesson.html'] } },
   test: {
     maxWorkers: '50%',
     restoreMocks: true,
