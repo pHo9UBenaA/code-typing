@@ -1,6 +1,6 @@
 import { loadPage } from './load-page.js';
 import { expect, it, vi } from 'vitest';
-import { mountPractice } from '../../src/ui/practice/page.jsx';
+import { mountPractice } from '../../../src/ui/practice/page.jsx';
 
 const byId = (id) => document.getElementById(id);
 
@@ -8,7 +8,7 @@ it('uses the URL language across file validation, practice, history and deletion
   try {
     loadPage('index.html');
     window.history.replaceState(null, '', '/?hl=ja-JP');
-    await import('../../src/main.js');
+    await import('../../../src/main.js');
     expect(document.documentElement.lang).toBe('ja');
     expect(document.title).toContain('ローカル練習');
     expect(byId('theme').getAttribute('aria-label')).toBe('ダークモードに切り替える');
@@ -30,7 +30,7 @@ it('uses the URL language across file validation, practice, history and deletion
     const link = byId('library').lastElementChild.querySelector('a');
     loadPage('lesson.html');
     window.history.replaceState(null, '', link.href);
-    await import('../../src/lesson-page.js');
+    await import('../../../src/lesson-page.js');
     await vi.waitFor(() => expect(byId('practice').hidden).toBe(false));
     expect(document.title).toContain('レッスン');
     expect(byId('code').textContent).toBe('猫');
@@ -39,7 +39,7 @@ it('uses the URL language across file validation, practice, history and deletion
     );
     await vi.waitFor(() => expect(byId('saved').textContent).toBe('このブラウザに保存しました。'));
     loadPage('index.html');
-    const { mountHome } = await import('../../src/ui/home/page.jsx');
+    const { mountHome } = await import('../../../src/ui/home/page.jsx');
     await mountHome(document, '?hl=ja');
     expect(byId('history').textContent).toContain('入力: 1');
     const confirm = vi.fn(() => false);

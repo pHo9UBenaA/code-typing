@@ -28,7 +28,7 @@ Put file, storage, and network access in `src/data/`; these modules must not dep
 
 Optional targets use `web-tree-sitter` and the upstream JavaScript, TypeScript and Python grammar WASMs. Vite emits the core and grammars as separate same-origin assets; the worker receives only the selected grammar URL. Serve the entire `dist/` directory, including `assets/` and `licenses/`. The first opt-in parses the entire local source off the UI thread, before projection onto existing segment boundaries; changing options reuses the ranges for that lesson. Neither ordinary practice nor GitHub import needs a parser service.
 
-When updating grammars, run the real-WASM tests in `test/practice/syntax.test.js` and browser tests, and update their distributed licenses. The native Node bindings in the grammar packages are not used or built. If a grammar update changes practice targets, version filtered checkpoints rather than reinterpreting old progress.
+When updating grammars, run the real-WASM tests in `test/browser/practice/syntax.test.js` and the end-to-end suite, and update their distributed licenses. The native Node bindings in the grammar packages are not used or built. If a grammar update changes practice targets, version filtered checkpoints rather than reinterpreting old progress.
 
 ## Git hooks
 
@@ -45,8 +45,9 @@ Run `pnpm run check:secrets` for a standalone tracked-files scan. Disable the ho
 
 ## Reproduce CI tests
 
+- **Vitest:** place tests in `test/node/` or `test/browser/` according to the runtime they need. Run both with `pnpm run test:vitest`, or use `pnpm test` for coverage.
 - **Git integration:** after installing Betterleaks, run `pnpm run test:hook`. It attempts commits in a disposable repository.
-- **Browser:** run `pnpm exec playwright install --only-shell chromium firefox webkit`, then `pnpm run test:browser`. The suite builds and serves the production site and runs against all three engines. GitHub navigation uses local API fixtures, not a live repository. When updating Playwright, also update the pinned Playwright image in `.github/workflows/ci.yml` to the matching version.
+- **End-to-end:** run `pnpm exec playwright install --only-shell chromium firefox webkit`, then `pnpm run test:e2e`. The suite builds and serves the production site and runs against all three engines. GitHub navigation uses local API fixtures, not a live repository. When updating Playwright, also update the pinned Playwright image in `.github/workflows/ci.yml` to the matching version.
 - **Mutation:** run `pnpm run test:mutation` from the repository root. Local runs and CI reuse compatible Mutator snapshots and verify the full suite; a cache miss runs it from scratch. A full-suite score below 90% fails CI; 90% to below 95% passes with a low rating, and 95% or more rates high. Critical sources have a separate gate: undetected mutations in lesson input, progress calculation, Drive sync, local file reading, or saved lesson identity fail regardless of the overall score. Do not lower a gate or mark a survivor accepted just to make CI pass.
 
 ## Workflow lint

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import { newLesson, editLesson } from '../../src/practice/lesson.js';
+import { newLesson, editLesson } from '../../../src/practice/lesson.js';
 
 it('counts committed edits through the first full match', () => {
   let lesson = newLesson('ab');

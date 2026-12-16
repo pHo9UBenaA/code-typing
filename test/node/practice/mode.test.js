@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { modeLabel } from '../../src/practice/mode.js';
-import { translator } from '../../src/i18n/locale.js';
+import { modeLabel } from '../../../src/practice/mode.js';
+import { translator } from '../../../src/i18n/locale.js';
 
 it.each([
   ['comments+skip-enter', 'Skip comments · Skip Enter'],

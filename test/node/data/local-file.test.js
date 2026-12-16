@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import { isUtf8 } from 'node:buffer';
-import { readSource } from '../../src/data/local-file.js';
+import { readSource } from '../../../src/data/local-file.js';
 
 it('checks size before reading, including the exact limit', async () => {
   const text = 'a'.repeat(1024 * 1024);

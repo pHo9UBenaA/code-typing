@@ -18,7 +18,7 @@ if ! (
   pnpm install --frozen-lockfile || exit 1
   status=0
   pnpm run ci || status=1
-  pnpm run test:unit || status=1
+  pnpm run test:vitest || status=1
   exit "$status"
 ); then
   status=1

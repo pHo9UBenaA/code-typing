@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { createHash } from 'node:crypto';
-import { createGitHubImporter, isPinnedGitHubFile } from '../../src/data/github.js';
+import { createGitHubImporter, isPinnedGitHubFile } from '../../../src/data/github.js';
 
 const repo = 'https://github.com/octo/demo';
 const commit = '1'.repeat(40),

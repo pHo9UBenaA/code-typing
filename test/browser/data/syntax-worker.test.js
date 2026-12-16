@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import coreURL from 'web-tree-sitter/web-tree-sitter.wasm?url';
 import grammarURL from 'tree-sitter-javascript/tree-sitter-javascript.wasm?url';
-import { loadRanges } from '../../src/syntax/load.js';
+import { loadRanges } from '../../../src/syntax/load.js';
 
 it('loads the selected grammar in a real worker and rejects partial parses', async () => {
   await expect(loadRanges('/*x*/y;', 'javascript')).resolves.toEqual({
@@ -14,7 +14,7 @@ it('loads the selected grammar in a real worker and rejects partial parses', asy
 it('returns ranges or a null failure through the worker message handler', async () => {
   const postMessage = vi.fn();
   vi.stubGlobal('self', { postMessage });
-  await import('../../src/syntax/worker.js');
+  await import('../../../src/syntax/worker.js');
   const parse = (text) =>
     self.onmessage({
       data: {

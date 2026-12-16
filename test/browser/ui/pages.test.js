@@ -1,9 +1,9 @@
 import { createPageWindow, loadPage } from './load-page.js';
 import { expect, it, vi } from 'vitest';
-import { loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
-import { registerSource, listSources } from '../../src/data/library.js';
-import { mountHome } from '../../src/ui/home/page.jsx';
-import { mountPractice } from '../../src/ui/practice/page.jsx';
+import { loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
+import { registerSource, listSources } from '../../../src/data/library.js';
+import { mountHome } from '../../../src/ui/home/page.jsx';
+import { mountPractice } from '../../../src/ui/practice/page.jsx';
 
 const el = (id) => document.getElementById(id);
 

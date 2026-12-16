@@ -1,11 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createPageWindow, loadPage } from './load-page.js';
-import { mountHome } from '../../src/ui/home/page.jsx';
-import { mountPractice } from '../../src/ui/practice/page.jsx';
-import { loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
-import { registerSource } from '../../src/data/library.js';
-import { loadRanges } from '../../src/syntax/load.js';
-vi.mock('../../src/syntax/load.js', () => ({ loadRanges: vi.fn() }));
+import { mountHome } from '../../../src/ui/home/page.jsx';
+import { mountPractice } from '../../../src/ui/practice/page.jsx';
+import { loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
+import { registerSource } from '../../../src/data/library.js';
+import { loadRanges } from '../../../src/syntax/load.js';
+vi.mock('../../../src/syntax/load.js', () => ({ loadRanges: vi.fn() }));
 beforeEach(() => {
   vi.mocked(loadRanges).mockReset();
 });

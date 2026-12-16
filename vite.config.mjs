@@ -1,11 +1,5 @@
 import { playwright } from '@vitest/browser-playwright';
-import { configDefaults, defineConfig } from 'vitest/config';
-
-const browserTests = [
-  'test/ui/**/*.test.js',
-  'test/data/{indexeddb-history,library,syntax-worker}.test.js',
-  'test/practice/syntax.test.js',
-];
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   base: './',
@@ -21,7 +15,11 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: 'node', exclude: [...configDefaults.exclude, ...browserTests] },
+        test: {
+          name: 'node',
+          include: ['test/node/**/*.test.{js,ts}'],
+          benchmark: { include: ['test/bench/**/*.bench.{js,ts}'] },
+        },
       },
       {
         extends: true,
@@ -36,8 +34,8 @@ export default defineConfig({
         },
         test: {
           name: 'browser',
-          include: browserTests,
-          setupFiles: ['test/browser-setup.js'],
+          include: ['test/browser/**/*.test.{js,ts}'],
+          setupFiles: ['test/browser/setup.js'],
           browser: {
             enabled: true,
             headless: true,

@@ -1,5 +1,5 @@
-import home from '../../index.html?raw';
-import lesson from '../../lesson.html?raw';
+import home from '../../../index.html?raw';
+import lesson from '../../../lesson.html?raw';
 
 const pages = { 'index.html': home, 'lesson.html': lesson };
 

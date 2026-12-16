@@ -1,8 +1,8 @@
 import { loadPage } from './load-page.js';
 import { expect, it, vi } from 'vitest';
-import { mountHome } from '../../src/ui/home/page.jsx';
-import { mountPractice } from '../../src/ui/practice/page.jsx';
-import { loadHistory } from '../../src/data/indexeddb-history.js';
+import { mountHome } from '../../../src/ui/home/page.jsx';
+import { mountPractice } from '../../../src/ui/practice/page.jsx';
+import { loadHistory } from '../../../src/data/indexeddb-history.js';
 
 const el = (id) => document.getElementById(id);
 const repo = 'https://github.com/octo/demo';

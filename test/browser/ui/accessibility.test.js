@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { mountHome } from '../../src/ui/home/page.jsx';
-import { mountPractice } from '../../src/ui/practice/page.jsx';
+import { mountHome } from '../../../src/ui/home/page.jsx';
+import { mountPractice } from '../../../src/ui/practice/page.jsx';
 import { loadPage } from './load-page.js';
 
 it.each(['home', 'practice'])('keeps names and instructions for the %s controls', async (page) => {

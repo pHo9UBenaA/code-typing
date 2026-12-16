@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import { languageFromQuery, translator } from '../../src/i18n/locale.js';
-import japanese from '../../src/i18n/ja.json';
+import { languageFromQuery, translator } from '../../../src/i18n/locale.js';
+import japanese from '../../../src/i18n/ja.json';
 import { readFileSync } from 'node:fs';
 
 it.each([

@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest';
-import { defaultLimits } from '../../src/practice/source.js';
+import { defaultLimits } from '../../../src/practice/source.js';
 import {
   registerSource,
   resizeSource,
   listSources,
   forgetSource,
   getSource,
-} from '../../src/data/library.js';
+} from '../../../src/data/library.js';
 
 it('preserves existing results when adding the snapshot store to an older profile', async () => {
   const request = indexedDB.open('code-typing', 1);
@@ -19,7 +19,7 @@ it('preserves existing results when adding the snapshot store to an older profil
     };
   });
   expect(await listSources()).toEqual([]);
-  const { loadHistory } = await import('../../src/data/indexeddb-history.js');
+  const { loadHistory } = await import('../../../src/data/indexeddb-history.js');
   expect(await loadHistory()).toEqual([{ id: 'legacy' }]);
 });
 

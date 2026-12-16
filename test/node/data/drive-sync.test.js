@@ -6,7 +6,7 @@ import {
   prepareDriveDeletion,
   emptyDriveHistory,
   applyDriveChange,
-} from '../../src/data/drive-sync.js';
+} from '../../../src/data/drive-sync.js';
 
 const first = '00000000-0000-4000-8000-000000000001';
 const second = '00000000-0000-4000-8000-000000000002';

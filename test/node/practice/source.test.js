@@ -5,7 +5,7 @@ import {
   checkpointKey,
   validLimits,
   defaultLimits,
-} from '../../src/practice/source.js';
+} from '../../../src/practice/source.js';
 
 it('requires two positive safe integer limits', () => {
   expect(validLimits(null)).toBe(false);

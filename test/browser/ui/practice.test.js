@@ -1,12 +1,12 @@
 import { loadPage } from './load-page.js';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { registerSource } from '../../src/data/library.js';
-import { mountHome } from '../../src/ui/home/page.jsx';
-import { mountPractice } from '../../src/ui/practice/page.jsx';
-import * as historyStore from '../../src/data/indexeddb-history.js';
-import { loadHistory } from '../../src/data/indexeddb-history.js';
+import { registerSource } from '../../../src/data/library.js';
+import { mountHome } from '../../../src/ui/home/page.jsx';
+import { mountPractice } from '../../../src/ui/practice/page.jsx';
+import * as historyStore from '../../../src/data/indexeddb-history.js';
+import { loadHistory } from '../../../src/data/indexeddb-history.js';
 
-vi.mock('../../src/data/indexeddb-history.js', { spy: true });
+vi.mock('../../../src/data/indexeddb-history.js', { spy: true });
 
 const el = (id) => document.getElementById(id);
 

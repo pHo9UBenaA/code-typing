@@ -21,8 +21,8 @@
     "bench": "vitest bench --run --project \"node (bench)\" --reporter=verbose",
     "test": "vitest run --coverage",
     "test:hook": "node --test test/integration/pre-commit.mjs",
-    "test:unit": "vitest run",
-    "test:browser": "playwright test",
+    "test:vitest": "vitest run",
+    "test:e2e": "playwright test",
     "test:mutation": "mutator"
   },
   "dependencies": {

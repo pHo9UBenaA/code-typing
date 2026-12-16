@@ -1,11 +1,11 @@
 import { h, render } from 'preact';
 import { expect, it, vi } from 'vitest';
-import { mountHome } from '../../src/ui/home/page.jsx';
-import { mountPractice } from '../../src/ui/practice/page.jsx';
-import { SegmentSettings } from '../../src/ui/shared/segment-settings.jsx';
-import { getSource, registerSource } from '../../src/data/library.js';
-import { defaultLimits } from '../../src/practice/source.js';
-import { translator } from '../../src/i18n/locale.js';
+import { mountHome } from '../../../src/ui/home/page.jsx';
+import { mountPractice } from '../../../src/ui/practice/page.jsx';
+import { SegmentSettings } from '../../../src/ui/shared/segment-settings.jsx';
+import { getSource, registerSource } from '../../../src/data/library.js';
+import { defaultLimits } from '../../../src/practice/source.js';
+import { translator } from '../../../src/i18n/locale.js';
 import { loadPage } from './load-page.js';
 
 function editor() {

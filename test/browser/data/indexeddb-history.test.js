@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { clearHistory, loadHistory, saveResult } from '../../src/data/indexeddb-history.js';
+import { clearHistory, loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
 
 it('retries idempotently and clears results with their checkpoints', async () => {
   const row = { id: 'one', fileKey: 'v1:key', segment: 1 };

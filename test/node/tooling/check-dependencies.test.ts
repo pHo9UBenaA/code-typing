@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { expect, it, vi } from 'vitest';
-import { auditDependencies } from '../../scripts/check-dependencies/osv.mts';
+import { auditDependencies } from '../../../scripts/check-dependencies/osv.mts';
 
 const locked = [{ dependencies: { example: { version: '1.0.0' } } }];
 const query = { package: { ecosystem: 'npm', name: 'example' }, version: '1.0.0' };

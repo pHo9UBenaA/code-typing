@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { fileProgress, historyTotals, wordsPerMinute } from '../../src/practice/progress.js';
+import { fileProgress, historyTotals, wordsPerMinute } from '../../../src/practice/progress.js';
 
 it('measures completed text, not extra keystrokes, in five-character words', () => {
   expect(wordsPerMinute({ inputs: 17, corrections: 1, elapsed: 30_000 })).toBe(6);

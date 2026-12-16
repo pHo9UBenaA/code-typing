@@ -4,8 +4,8 @@ import core from 'web-tree-sitter/web-tree-sitter.wasm?url';
 import javascript from 'tree-sitter-javascript/tree-sitter-javascript.wasm?url';
 import typescript from 'tree-sitter-typescript/tree-sitter-typescript.wasm?url';
 import python from 'tree-sitter-python/tree-sitter-python.wasm?url';
-import { analyzeSource } from '../../src/syntax/analyze.js';
-import { lessonLanguage, projectSegments } from '../../src/practice/options.js';
+import { analyzeSource } from '../../../src/syntax/analyze.js';
+import { lessonLanguage, projectSegments } from '../../../src/practice/options.js';
 
 const grammars = { javascript, typescript, python };
 const analyze = (text, language) => analyzeSource(text, core, grammars[language], language);
