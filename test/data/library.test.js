@@ -38,6 +38,15 @@ it('rejects a whitespace-only source without creating a saved lesson', async () 
   expect(await listSources()).toEqual([]);
 });
 
+it('accepts a blank lesson with a line break in all-lines mode without adding full-text progress', async () => {
+  const options = { enterLines: 'all' };
+  const source = await registerSource({ name: 'blank.txt', text: '  \n' }, options);
+  expect(source.total).toBe(0);
+  await expect(registerSource({ name: 'spaces.txt', text: '\t' }, options)).rejects.toThrow(
+    'nothing to type'
+  );
+});
+
 it('reuses a local snapshot only for the same name and text, independently of GitHub files', async () => {
   const source = { name: 'index.js', text: 'x' };
   const { id } = await registerSource(source);

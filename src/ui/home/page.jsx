@@ -4,7 +4,7 @@ import { clearHistory, loadHistory } from '../../data/indexeddb-history.js';
 import { historyTotals, wordsPerMinute } from '../../practice/progress.js';
 import { mountPage, describe } from '../shared/page.jsx';
 import { example, registerSource, listSources, forgetSource } from '../../data/library.js';
-import { modeLabel } from '../../practice/mode.js';
+import { modeLabel, modeOptions } from '../../practice/mode.js';
 import { SourceError } from '../../practice/source.js';
 import { LessonCard } from '../shared/lesson-cards.jsx';
 import { createPicker, SourcePicker } from './source-picker.jsx';
@@ -108,7 +108,7 @@ export function mountHome(document, search) {
   async function register(source) {
     let saved;
     try {
-      saved = await registerSource(source);
+      saved = await registerSource(source, modeOptions(page.settings.readMode()));
     } catch (error) {
       if (error instanceof SourceError) throw error;
       throw new SourceError('Could not save this lesson in this browser.');

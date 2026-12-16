@@ -23,18 +23,20 @@ async function toggle(option) {
 }
 
 it.each([
-  [false, true, 'a b\nc\n'],
-  [true, true, 'a bc'],
-  [false, false, '  a b\n\tc\n'],
-  [true, false, '  a b\tc'],
+  ['code', true, 'a b\nc\n'],
+  ['none', true, 'a bc'],
+  ['all', true, 'a b\n\nc\n'],
+  ['code', false, '  a b\n\tc\n'],
+  ['none', false, '  a b\tc'],
+  ['all', false, '  a b\n\n\tc\n'],
 ])(
-  'practices plain text with skip Enter=%s and skip indentation=%s',
+  'practices plain text with Enter on %s lines and skip indentation=%s',
   async (enter, indent, target) => {
     const text = '  a b\n \t\n\tc\n';
     await mount('example.txt', text);
-    expect(el('skip-enter').checked).toBe(false);
+    expect(el('enter-code').checked).toBe(true);
     expect(el('skip-indentation').checked).toBe(true);
-    if (enter) await toggle('skip-enter');
+    await toggle(`enter-${enter}`);
     if (!indent) await toggle('skip-indentation');
     el('start').click();
     expect(el('code').textContent).toBe(text);
@@ -43,7 +45,7 @@ it.each([
     expect((await loadHistory())[0].inputs).toBe(target.length);
     expect(loadRanges).not.toHaveBeenCalled();
     el('finish').click();
-    await toggle('skip-enter');
+    await toggle(enter === 'code' ? 'enter-none' : 'enter-code');
     expect(el('progress').textContent).toBe('0 / 1 segments saved');
   }
 );

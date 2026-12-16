@@ -76,7 +76,7 @@ it.each([
 it('types original indentation before an omitted comment but skips the comment separator', () => {
   const text = ' /*hint*/ x\n  x /*hint*/\n  /*hint*/\n';
   const ranges = [...text.matchAll(/\/\*hint\*\//g)].map(({ index }) => [index, index + 8]);
-  expect(target(projectSegments(text, ranges, { typeIndent: true, skipEnter: true }))).toBe(
+  expect(target(projectSegments(text, ranges, { typeIndent: true, enterLines: 'none' }))).toBe(
     ' x  x'
   );
 });
@@ -108,16 +108,18 @@ it('preserves display and input offsets for comments crossing segments and Unico
       fc.integer({ min: 18, max: 24 }),
       fc.integer({ min: 998, max: 1010 }),
       fc.boolean(),
-      fc.boolean(),
-      (lines, length, typeIndent, skipEnter) => {
+      fc.constantFrom('all', 'code', 'none'),
+      (lines, length, typeIndent, enterLines) => {
         const comment = '/*' + ('🐈'.repeat(length) + '\n').repeat(lines) + '*/';
         const text = '  a(); ' + comment + '\n  b();';
         const segments = projectSegments(text, [[7, 7 + comment.length]], {
           typeIndent,
-          skipEnter,
+          enterLines,
         });
         const indent = typeIndent ? '  ' : '';
-        expect(target(segments)).toBe(`${indent}a();${skipEnter ? '' : '\n'}${indent}b();`);
+        const newlines =
+          enterLines === 'all' ? '\n'.repeat(lines + 1) : enterLines === 'code' ? '\n' : '';
+        expect(target(segments)).toBe(`${indent}a();${newlines}${indent}b();`);
         expect(
           segments
             .flatMap((s) => s.lines)

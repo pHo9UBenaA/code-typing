@@ -47,7 +47,7 @@ export function practiceSettings(view, redraw) {
 }
 
 export function Settings({ settings, t }) {
-  const { comments, terminators, skipEnter, typeIndent } = modeOptions(settings.readMode());
+  const { comments, terminators, enterLines, typeIndent } = modeOptions(settings.readMode());
   const title = t('Practice settings');
   return (
     <>
@@ -83,16 +83,27 @@ export function Settings({ settings, t }) {
             />
             <span>{t('Skip statement semicolons')}</span>
           </label>
-          <label>
-            <input
-              id="skip-enter"
-              type="checkbox"
-              autocomplete="off"
-              checked={skipEnter}
-              onChange={(e) => settings.set({ skipEnter: e.currentTarget.checked })}
-            />
-            <span>{t('Skip Enter')}</span>
-          </label>
+          <fieldset>
+            <legend>{t('Lines that require Enter')}</legend>
+            {[
+              ['code', t('Code lines only (default)')],
+              ['all', t('All lines, including blank lines')],
+              ['none', t('None (skip line breaks)')],
+            ].map(([value, label]) => (
+              <label key={value}>
+                <input
+                  id={`enter-${value}`}
+                  type="radio"
+                  name="enter-lines"
+                  value={value}
+                  autocomplete="off"
+                  checked={enterLines === value}
+                  onChange={() => settings.set({ enterLines: value })}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
           <label>
             <input
               id="skip-indentation"

@@ -18,7 +18,7 @@ export function decodeSource(bytes) {
   return normalized;
 }
 
-export function splitSource(text, { typeIndent = false } = {}) {
+export function splitSource(text, { typeIndent = false, enterLines = 'code' } = {}) {
   const segments = [];
   let lines = [];
   let points = 0;
@@ -32,8 +32,15 @@ export function splitSource(text, { typeIndent = false } = {}) {
   for (const [line] of text.matchAll(/[^\n]*\n|[^\n]+$/g)) {
     lineNumber++;
     const chars = [...line];
-    const prefixLength = line.match(/^[ \t]*\n?/)[0].length;
-    const skippedPrefixLength = typeIndent && prefixLength < line.length ? 0 : prefixLength;
+    const indentation = line.match(/^[ \t]*/)[0].length;
+    const blank = indentation === line.length || line[indentation] === '\n';
+    const skippedPrefixLength = blank
+      ? enterLines === 'all'
+        ? indentation
+        : line.length
+      : typeIndent
+        ? 0
+        : indentation;
     for (let start = 0; start < chars.length; start += maxPoints) {
       const chunk = chars.slice(start, start + maxPoints);
       if (lines.length === maxLines || points + chunk.length > maxPoints) flush();

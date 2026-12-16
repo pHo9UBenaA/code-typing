@@ -11,9 +11,10 @@ export const getSource = (id) => transact('readonly', (store) => store.get(id), 
 export const listSources = () => transact('readonly', (store) => store.getAll(), 'sources');
 export const forgetSource = (id) => transact('readwrite', (store) => store.delete(id), 'sources');
 
-export async function registerSource({ name, text, permalink }) {
+export async function registerSource({ name, text, permalink }, { enterLines } = {}) {
   const total = splitSource(text).filter((segment) => segment.target).length;
-  if (!total) throw new SourceError('This file has nothing to type.');
+  if (!total && !(enterLines === 'all' && text.includes('\n')))
+    throw new SourceError('This file has nothing to type.');
   const identity = permalink ? ['github', permalink] : ['local', name, text];
   const id = await checkpointKey(JSON.stringify(identity));
   const source = { id, name, text, total, permalink };

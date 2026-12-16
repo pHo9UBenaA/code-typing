@@ -36,12 +36,13 @@ function markSkippedText(text, ranges) {
   return skipped;
 }
 
-export function projectSegments(text, ranges, { typeIndent = false, skipEnter = false } = {}) {
-  const segments = splitSource(text, { typeIndent });
-  if (!ranges.length && !skipEnter) return segments;
+export function projectSegments(text, ranges, { typeIndent = false, enterLines = 'code' } = {}) {
+  const segments = splitSource(text, { typeIndent, enterLines });
+  if (!ranges.length && enterLines !== 'none') return segments;
   const skipped = markSkippedText(text, ranges);
-  if (skipEnter) {
-    for (const newline of text.matchAll(/\n/g)) skipped[newline.index] = 1;
+  if (enterLines !== 'code') {
+    for (const newline of text.matchAll(/\n/g))
+      skipped[newline.index] = Number(enterLines === 'none');
   }
   let offset = 0;
   return segments.map((segment) => {

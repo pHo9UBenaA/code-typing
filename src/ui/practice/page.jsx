@@ -168,6 +168,8 @@ export async function mountPractice(document, search, hash = '') {
     optionsNotice = '';
     if (!mode) {
       configure(options.full);
+      if (!segments.length)
+        optionsNotice = t('Nothing to type with these options. Change the options to continue.');
       redraw();
       return;
     }

@@ -109,6 +109,12 @@ test('keeps the settings and theme controls on one row at 200% text size', async
   await settings.press('Enter');
   const group = page.getByRole('group', { name: '練習設定' });
   await expect(group).toBeVisible();
+  const enterGroup = group.getByRole('group', { name: 'Enterが必要な行' });
+  const titleWeight = (fieldset) =>
+    fieldset
+      .locator(':scope > legend')
+      .evaluate((legend) => Number(getComputedStyle(legend).fontWeight));
+  expect(await titleWeight(enterGroup)).toBeLessThan(await titleWeight(group));
   const panel = await page.locator('#practice-settings').boundingBox();
   expect(panel.x).toBeGreaterThanOrEqual(0);
   expect(panel.x + panel.width).toBeLessThanOrEqual(390);
