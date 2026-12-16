@@ -10,6 +10,9 @@ const browserTests = [
 export default defineConfig({
   base: './',
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
+  optimizeDeps: {
+    rolldownOptions: { transform: { jsx: { importSource: 'preact' } } },
+  },
   build: { rolldownOptions: { input: ['index.html', 'lessons.html', 'lesson.html'] } },
   test: {
     maxWorkers: '50%',
@@ -30,7 +33,6 @@ export default defineConfig({
             'preact/jsx-dev-runtime',
             'web-tree-sitter',
           ],
-          rolldownOptions: { transform: { jsx: { importSource: 'preact' } } },
         },
         test: {
           name: 'browser',
