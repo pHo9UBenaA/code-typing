@@ -8,7 +8,9 @@ Appearance follows the system color scheme by default; learners can switch to li
 
 ### Splitting a file and continuing practice
 
-Split the LF-normalized file into source segments. Each segment contains at most 20 source lines and 1,000 Unicode code points. Take as many whole lines as fit both limits, counting LF with the preceding line. Only split within a line if that line alone exceeds the character limit. Keep blank lines and the final LF; concatenating the nonempty source segments must reproduce the normalized file exactly. Test 20 and 21 short lines, a single overlong line, and 10,000 short lines (500 segments when each group of 20 fits).
+The default segment limits are 20 source lines and 1,000 Unicode code points. In **Practice settings** on the home page, **Segment size for new lessons** applies only to new lessons, not ones already in the library. To resize a saved lesson, open it and choose **Practice settings** → **Segment size for this lesson**. Saving a new size restarts progress at the first segment, even if you return to a previous size. Previous scores stay in history.
+
+Split the LF-normalized file into source segments. Take as many whole lines as fit both limits, counting LF with the preceding line. Only split within a line if that line alone exceeds the character limit. Keep blank lines and the final LF; concatenating the nonempty source segments must reproduce the normalized file exactly.
 
 Display each source segment with its indentation intact. By default, the cursor skips leading spaces and tabs and requires Enter at the end of each nonblank line that has an LF. In **Practice settings**, turn off **Skip indentation** to type those spaces and tabs, and choose which lines require Enter: code lines only (default), all lines including blank lines, or none. These settings work independently for every file type and take effect from the next segment you start. Spaces and tabs on blank lines are always skipped; whitespace between words is always required. Apply this rule to the original line, not to the start of each segment: if an overlong line is split, skip only whitespace that belongs to its original indentation. Omit segments with no typing target from selection and progress without creating a result. If none remain, explain that the file has nothing to type.
 
@@ -32,7 +34,7 @@ If no targets remain or syntax analysis fails, change the options or turn them o
 
 ### What counts as a result
 
-Check the local file's byte size before reading it. Accept files up to and including 1 MiB (1,048,576 bytes); reject larger files before decoding or splitting them. Test a valid text file at the limit and one byte over it. Accept only nonempty UTF-8 text. Reject malformed bytes before practice; a correctly encoded replacement character (`�`) is valid text. After normalizing line endings to LF, reject Unicode control characters other than LF and horizontal tab. Explain why the selected file cannot be used before practice starts.
+Check the local file's byte size before reading it. Accept files up to and including 1 MiB (1,048,576 bytes); reject larger files before decoding or splitting them. Accept only nonempty UTF-8 text. Reject malformed bytes before practice; a correctly encoded replacement character (`�`) is valid text. After normalizing line endings to LF, reject Unicode control characters other than LF and horizontal tab. Explain why the selected file cannot be used before practice starts.
 
 Allow input only at the end and remove the last code point with Backspace. Show mistakes as they occur. Enter inserts LF; for tabs that remain in the typing target, provide a way to enter a literal tab without preventing keyboard users from leaving the practice field. Finish when the full input first matches the typing target after a committed edit. Treat an IME commit as one edit for matching, even when it inserts multiple code points. The practice date is the completion time; elapsed time runs from the first counted input through the match, including pauses. Leaving before the match creates no result.
 
@@ -47,7 +49,7 @@ For target `ab`:
 | `a`, then leave          | No result                                       |
 | IME commits `abc`        | No result: the committed text does not match    |
 
-Completion is independent of persistence. Report “saved” only after the [IndexedDB transaction completes](https://developer.mozilla.org/en-US/docs/Web/API/IDBTransaction/complete_event), not when an individual write succeeds. Test an unavailable database and an abort after write success: show the completed result as unsaved and leave history and totals unchanged. Retrying the same result must not count it twice.
+Completion is independent of persistence. Report “saved” only after the [IndexedDB transaction completes](https://developer.mozilla.org/en-US/docs/Web/API/IDBTransaction/complete_event), not when an individual write succeeds. If the database is unavailable or the transaction aborts, show the completed result as unsaved and leave history and totals unchanged. Retrying the same result must not count it twice.
 
 ## Local practice and optional sync
 
