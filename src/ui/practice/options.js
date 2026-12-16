@@ -11,14 +11,14 @@ export function applicableMode(preference, language) {
   });
 }
 
-export function lessonOptions(text, language) {
-  const full = projectSegments(text, []);
+export function lessonOptions(text, language, limits) {
+  const full = projectSegments(text, [], limits);
   let analysis;
 
   return {
     full,
     async project(mode) {
-      const options = modeOptions(mode);
+      const options = { ...modeOptions(mode), ...limits };
       if (!options.comments && !options.terminators) return projectSegments(text, [], options);
       analysis ??= import('../../syntax/load.js')
         .then(({ loadRanges }) => loadRanges(text, language))

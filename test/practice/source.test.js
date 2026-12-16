@@ -40,20 +40,25 @@ it('counts non-BMP characters once and skips only original indentation', () => {
 it('partitions arbitrary source without losing display or target characters', () => {
   const chunk = fc.constantFrom('  ', '\t', '\n', '🐈', 'x', 'z'.repeat(999));
   fc.assert(
-    fc.property(fc.array(chunk, { maxLength: 60 }), (chunks) => {
-      const text = chunks.join('');
-      const parts = splitSource(text);
-      expect(parts.flatMap((p) => p.lines.map((l) => l.prefix + l.body)).join('')).toBe(text);
-      expect(parts.map((p) => p.target).join('')).toBe(
-        text.replace(/^[ \t]*\n/gm, '').replace(/^[ \t]+/gm, '')
-      );
-      for (const part of parts) {
-        expect(part.lines.length).toBeLessThanOrEqual(20);
-        expect([...part.lines.map((l) => l.prefix + l.body).join('')].length).toBeLessThanOrEqual(
-          1000
+    fc.property(
+      fc.array(chunk, { maxLength: 60 }),
+      fc.integer({ min: 1, max: 24 }),
+      fc.integer({ min: 8, max: 1200 }),
+      (chunks, maxLines, maxPoints) => {
+        const text = chunks.join('');
+        const parts = splitSource(text, { maxLines, maxPoints });
+        expect(parts.flatMap((p) => p.lines.map((l) => l.prefix + l.body)).join('')).toBe(text);
+        expect(parts.map((p) => p.target).join('')).toBe(
+          text.replace(/^[ \t]*\n/gm, '').replace(/^[ \t]+/gm, '')
         );
+        for (const part of parts) {
+          expect(part.lines.length).toBeLessThanOrEqual(maxLines);
+          expect([...part.lines.map((l) => l.prefix + l.body).join('')].length).toBeLessThanOrEqual(
+            maxPoints
+          );
+        }
       }
-    })
+    )
   );
 });
 

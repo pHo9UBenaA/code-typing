@@ -1,4 +1,5 @@
 import { modeKey, modeOptions } from '../../practice/mode.js';
+import { SegmentSettings } from './segment-settings.jsx';
 import gear from '../icons/gear.svg?raw';
 
 const storageKey = 'code-typing:practice-mode';
@@ -21,6 +22,10 @@ export function practiceSettings(view, redraw) {
   }
   const settings = {
     readMode: () => mode,
+    setSegmentEditor(editor) {
+      settings.segmentEditor = editor;
+      redraw();
+    },
     get saveFailed() {
       return saveFailed;
     },
@@ -83,6 +88,16 @@ export function Settings({ settings, t }) {
             />
             <span>{t('Skip statement semicolons')}</span>
           </label>
+          <label>
+            <input
+              id="skip-indentation"
+              type="checkbox"
+              autocomplete="off"
+              checked={!typeIndent}
+              onChange={(e) => settings.set({ typeIndent: !e.currentTarget.checked })}
+            />
+            <span>{t('Skip indentation')}</span>
+          </label>
           <fieldset>
             <legend>{t('Lines that require Enter')}</legend>
             {[
@@ -104,16 +119,6 @@ export function Settings({ settings, t }) {
               </label>
             ))}
           </fieldset>
-          <label>
-            <input
-              id="skip-indentation"
-              type="checkbox"
-              autocomplete="off"
-              checked={!typeIndent}
-              onChange={(e) => settings.set({ typeIndent: !e.currentTarget.checked })}
-            />
-            <span>{t('Skip indentation')}</span>
-          </label>
           <p class="settings-hint">
             {t(
               'Applies the next time you start practice. Comment skipping supports JavaScript, TypeScript and Python. Semicolon skipping supports JavaScript and TypeScript.'
@@ -123,6 +128,7 @@ export function Settings({ settings, t }) {
             {settings.saveFailed && t('Could not save practice settings in this browser.')}
           </p>
         </fieldset>
+        {settings.segmentEditor && <SegmentSettings {...settings.segmentEditor} t={t} />}
       </div>
     </>
   );

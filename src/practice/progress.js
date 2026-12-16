@@ -1,7 +1,13 @@
-export function fileProgress(records, fileKey, segments) {
-  const completed = new Set(
-    records.filter((row) => row.fileKey === fileKey).map((row) => row.segment)
+export function completedSegments(records, fileKey, revision, mode) {
+  return new Set(
+    records
+      .filter((row) => row.fileKey === fileKey && row.revision === revision && row.mode === mode)
+      .map((row) => row.segment)
   );
+}
+
+export function fileProgress(records, fileKey, segments, revision, mode) {
+  const completed = completedSegments(records, fileKey, revision, mode);
   return {
     completed: completed.size,
     firstUnfinished: segments.findIndex((_, i) => !completed.has(i)),

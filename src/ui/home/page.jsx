@@ -6,6 +6,7 @@ import { mountPage, describe } from '../shared/page.jsx';
 import { example, registerSource, listSources, forgetSource } from '../../data/library.js';
 import { modeLabel, modeOptions } from '../../practice/mode.js';
 import { SourceError } from '../../practice/source.js';
+import { importLimits, saveImportLimits } from '../shared/segment-settings.jsx';
 import { LessonCard } from '../shared/lesson-cards.jsx';
 import { createPicker, SourcePicker } from './source-picker.jsx';
 
@@ -64,6 +65,17 @@ function History({ records, sources, page, notice, onClear }) {
 export function mountHome(document, search) {
   const page = mountPage(document, search, 'Code Typing · Local practice');
   const { t } = page;
+  const view = document.defaultView;
+  function editImportLimits(limits) {
+    page.settings.setSegmentEditor({
+      limits,
+      onSave(next) {
+        saveImportLimits(view, next);
+        editImportLimits(next);
+      },
+    });
+  }
+  editImportLimits(importLimits(view));
   let sources = [];
   let records;
   let historyNotice = '';
@@ -108,7 +120,10 @@ export function mountHome(document, search) {
   async function register(source) {
     let saved;
     try {
-      saved = await registerSource(source, modeOptions(page.settings.readMode()));
+      saved = await registerSource(source, {
+        ...modeOptions(page.settings.readMode()),
+        limits: importLimits(view),
+      });
     } catch (error) {
       if (error instanceof SourceError) throw error;
       throw new SourceError('Could not save this lesson in this browser.');

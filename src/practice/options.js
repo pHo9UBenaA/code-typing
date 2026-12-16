@@ -36,8 +36,9 @@ function markSkippedText(text, ranges) {
   return skipped;
 }
 
-export function projectSegments(text, ranges, { typeIndent = false, enterLines = 'code' } = {}) {
-  const segments = splitSource(text, { typeIndent, enterLines });
+export function projectSegments(text, ranges, options = {}) {
+  const { enterLines = 'code' } = options;
+  const segments = splitSource(text, options);
   if (!ranges.length && enterLines !== 'none') return segments;
   const skipped = markSkippedText(text, ranges);
   if (enterLines !== 'code') {

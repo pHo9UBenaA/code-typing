@@ -1,6 +1,9 @@
 export const maxSourceBytes = 1024 * 1024;
-const maxLines = 20;
-const maxPoints = 1000;
+export const defaultLimits = Object.freeze({ maxLines: 20, maxPoints: 1000 });
+
+export function validLimits(limits) {
+  return [limits?.maxLines, limits?.maxPoints].every((n) => Number.isSafeInteger(n) && n > 0);
+}
 
 export class SourceError extends Error {}
 
@@ -18,7 +21,16 @@ export function decodeSource(bytes) {
   return normalized;
 }
 
-export function splitSource(text, { typeIndent = false, enterLines = 'code' } = {}) {
+export function splitSource(
+  text,
+  {
+    typeIndent = false,
+    enterLines = 'code',
+    maxLines = defaultLimits.maxLines,
+    maxPoints = defaultLimits.maxPoints,
+  } = {}
+) {
+  if (!validLimits({ maxLines, maxPoints })) throw new RangeError('Invalid segment limits.');
   const segments = [];
   let lines = [];
   let points = 0;

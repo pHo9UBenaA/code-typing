@@ -1,3 +1,4 @@
+import { completedSegments } from '../../practice/progress.js';
 import { example } from '../../data/library.js';
 
 function sourceLabels(source, t) {
@@ -49,9 +50,7 @@ export function LessonDetails({ source, t, onDelete, onToggle }) {
 export function LessonCard({ source, records, page, onDelete }) {
   const { t, pageHref } = page;
   const { title, origin } = sourceLabels(source, t);
-  const completed = new Set(
-    records?.filter((row) => row.fileKey === source.id && !row.mode).map((row) => row.segment)
-  ).size;
+  const completed = completedSegments(records ?? [], source.id, source.revision).size;
   return (
     <div class="lesson-card">
       <a data-page-link="" href={pageHref('./lesson.html', `#${source.id}`)}>

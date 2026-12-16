@@ -3,7 +3,8 @@ import { modeLabel, modeOptions } from '../../practice/mode.js';
 import { lessonLanguage } from '../../practice/options.js';
 import { applicableMode, lessonOptions } from './options.js';
 import { fileProgress, wordsPerMinute } from '../../practice/progress.js';
-import { example, getSource } from '../../data/library.js';
+import { defaultLimits } from '../../practice/source.js';
+import { example, getSource, resizeSource } from '../../data/library.js';
 import { loadHistory, saveResult } from '../../data/indexeddb-history.js';
 import { LessonDetails } from '../shared/lesson-cards.jsx';
 import { describe, mountPage } from '../shared/page.jsx';
@@ -53,12 +54,7 @@ export async function mountPractice(document, search, hash = '') {
     optionsNotice = '',
     storageNotice = '';
   const preferredMode = () => applicableMode(settings.readMode(), language);
-  const progress = () =>
-    fileProgress(
-      records.filter((row) => row.mode === mode),
-      source?.id,
-      segments
-    );
+  const progress = () => fileProgress(records, source?.id, segments, source?.revision, mode);
   function segmentLabel(segment, i) {
     return t('{part}/{total} · lines {first}–{last}', {
       part: i + 1,
@@ -239,6 +235,7 @@ export async function mountPractice(document, search, hash = '') {
       id: crypto.randomUUID(),
       date: Date.now(),
       fileKey: source.id,
+      ...(source.revision ? { revision: source.revision } : {}),
       ...(mode ? { mode } : {}),
       ...(source.permalink ? { permalink: source.permalink } : {}),
       segment: index,
@@ -271,6 +268,20 @@ export async function mountPractice(document, search, hash = '') {
     }
     redraw();
   }
+  function configureSource() {
+    options = lessonOptions(source.text, language, source.limits);
+    if (source !== example)
+      settings.setSegmentEditor({
+        source,
+        limits: source.limits ?? defaultLimits,
+        onSave: async (limits) => {
+          source = await resizeSource(source, limits);
+          stop();
+          configureSource();
+          await prepare();
+        },
+      });
+  }
   redraw();
   try {
     const id = hash.slice(1);
@@ -281,7 +292,7 @@ export async function mountPractice(document, search, hash = '') {
       return;
     }
     language = source === example ? 'javascript' : lessonLanguage(source.name);
-    options = lessonOptions(source.text, language);
+    configureSource();
     await refreshHistory();
     settings.onChange = () => {
       if (phase === 'setup' && mode !== preferredMode()) void prepare();

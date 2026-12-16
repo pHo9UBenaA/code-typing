@@ -57,7 +57,7 @@ pre,
 textarea {
   font-family: ui-monospace, monospace;
 }
-header span,
+header > span,
 small {
   color: var(--accent);
 }
@@ -85,6 +85,7 @@ h3 {
 button,
 select,
 input[type='url'],
+input[type='number'],
 .file-picker {
   color: var(--ink);
   background: var(--surface);
@@ -99,7 +100,7 @@ input[type='url'],
   gap: 0.25rem;
   margin-inline-start: auto;
 }
-.header-controls button {
+.header-controls > button {
   display: grid;
   place-items: center;
   width: 44px;
@@ -334,6 +335,12 @@ main .actions {
     margin: 0.25rem 0;
   }
 }
+.lesson-details strong {
+  display: block;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
 .lesson-details p {
   margin: 0;
   white-space: pre-wrap;
@@ -349,8 +356,34 @@ main .actions {
   padding: 0;
   border: 0;
 }
+.settings-panel legend {
+  padding: 0;
+  margin-bottom: 0.75rem;
+}
+.settings-panel fieldset fieldset {
+  margin-top: 0.5rem;
+}
 .settings-panel fieldset fieldset > legend {
-  font-weight: normal;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.segment-settings {
+  margin-top: 1rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+.segment-settings label {
+  justify-content: space-between;
+}
+.segment-settings input {
+  width: 5em;
+  max-width: 45%;
+  padding: 0.25rem 0.5rem;
+  cursor: text;
+}
+.segment-settings button {
+  justify-self: start;
+  margin-top: 0.25rem;
 }
 .settings-panel label {
   display: flex;

@@ -8,7 +8,8 @@ test('a local lesson can be completed and its history survives reloading', async
     buffer: Buffer.from('ab'),
   });
   await page.getByRole('link', { name: /sample\.txt/ }).click();
-  const entry = page.locator('#entry');
+  const entry = page.getByRole('textbox', { name: 'Type the highlighted code' });
+  await expect(entry).toBeFocused();
   await entry.pressSequentially('a');
   const details = page.getByRole('button', { name: /Details: sample\.txt/ });
   await details.click();

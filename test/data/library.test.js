@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { registerSource, listSources, forgetSource, getSource } from '../../src/data/library.js';
+import {
+  registerSource,
+  resizeSource,
+  listSources,
+  forgetSource,
+  getSource,
+} from '../../src/data/library.js';
 
 it('preserves existing results when adding the snapshot store to an older profile', async () => {
   const request = indexedDB.open('code-typing', 1);
@@ -60,6 +66,17 @@ it('reuses a local snapshot only for the same name and text, independently of Gi
   );
   expect(new Set([id, ...ids]).size).toBe(4);
   expect(await listSources()).toHaveLength(4);
+});
+
+it('preserves the saved boundaries and progress revision on reimport or unchanged settings', async () => {
+  const input = { name: 'sample.js', text: 'first\nsecond' };
+  const original = await registerSource(input);
+  const limits = { maxLines: 1, maxPoints: 20 };
+  const resized = await resizeSource(original, limits);
+  expect(resized.total).toBe(2);
+  expect(resized.revision).toBeTruthy();
+  expect(await resizeSource(resized, { ...limits })).toEqual(resized);
+  expect(await registerSource(input)).toEqual(resized);
 });
 
 it('stores snapshots before practice and isolates files and revisions with identical text', async () => {
