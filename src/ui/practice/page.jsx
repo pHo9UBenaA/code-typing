@@ -27,15 +27,17 @@ function Outcome({ t, result, visible, status, last, onNext, onFinish, onSave })
       <p id="saved" role="status">
         {status && t(messages[status])}
       </p>
-      <button id="retry" hidden={status !== 'failed'} onClick={onSave}>
-        {t('Retry save')}
-      </button>
-      <button id="next" hidden={last} onClick={onNext}>
-        {t('Next segment')}
-      </button>
-      <button id="finish" onClick={onFinish}>
-        {t('Choose a segment')}
-      </button>
+      <div class="result-actions">
+        <button id="retry" hidden={status !== 'failed'} onClick={onSave}>
+          {t('Retry save')}
+        </button>
+        <button id="next" hidden={last} onClick={onNext}>
+          {t('Next segment')}
+        </button>
+        <button id="finish" onClick={onFinish}>
+          {t('Choose a segment')}
+        </button>
+      </div>
     </section>
   );
 }

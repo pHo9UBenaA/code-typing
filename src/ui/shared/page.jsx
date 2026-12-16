@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { languageFromQuery, translator } from '../../i18n/locale.js';
 import { Settings, practiceSettings } from './settings.jsx';
+import { IconButton } from './icon-button.jsx';
 import moon from '../icons/moon.svg?raw';
 import sun from '../icons/sun.svg?raw';
 
@@ -28,11 +29,9 @@ export function mountPage(document, search, title) {
     render(
       <>
         <Settings settings={settings} t={t} />
-        <button
+        <IconButton
           id="theme"
-          type="button"
-          aria-label={label}
-          title={label}
+          label={label}
           onClick={() => {
             selected = dark ? 'light' : 'dark';
             drawHeader();

@@ -1,5 +1,6 @@
 import { modeKey, modeOptions } from '../../practice/mode.js';
 import { SegmentSettings } from './segment-settings.jsx';
+import { IconButton } from './icon-button.jsx';
 import gear from '../icons/gear.svg?raw';
 
 const storageKey = 'code-typing:practice-mode';
@@ -56,12 +57,10 @@ export function Settings({ settings, t }) {
   const title = t('Practice settings');
   return (
     <>
-      <button
+      <IconButton
         id="settings"
-        type="button"
         popovertarget="practice-settings"
-        title={title}
-        aria-label={title}
+        label={title}
         dangerouslySetInnerHTML={{ __html: gear }}
       />
       <div id="practice-settings" class="anchored-panel settings-panel" popover="auto">

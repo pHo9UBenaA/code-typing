@@ -1,5 +1,6 @@
 import { SourceError } from '../../practice/source.js';
 import { createGitHubImporter, RateLimitError } from '../../data/github.js';
+import { SectionHeading } from '../shared/section-heading.jsx';
 import { readSource } from '../../data/local-file.js';
 
 export function createPicker({ document, page, register, redraw }) {
@@ -68,12 +69,9 @@ export function SourcePicker({ picker, t }) {
   const busyLabel = (kind) => (picker.loading && picker.busy === kind ? t('Loading…') : undefined);
   return (
     <section id="create" aria-labelledby="source-title">
-      <div class="section-heading">
-        <small>{t('02 / ADD A LESSON')}</small>
-        <h2 id="source-title" tabindex="-1">
-          {t('Add a lesson')}
-        </h2>
-      </div>
+      <SectionHeading id="source-title" caption={t('02 / ADD A LESSON')} focusTarget>
+        {t('Add a lesson')}
+      </SectionHeading>
       <p>{t('The file name and code are saved in this browser so you can practice again.')}</p>
       <div class="local-source">
         <strong>{t('Local file')}</strong>

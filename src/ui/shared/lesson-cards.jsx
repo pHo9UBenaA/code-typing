@@ -1,5 +1,6 @@
 import { completedSegments } from '../../practice/progress.js';
 import { example } from '../../data/library.js';
+import { IconButton } from './icon-button.jsx';
 
 function sourceLabels(source, t) {
   if (source.id === example.id)
@@ -28,14 +29,9 @@ export function LessonDetails({ source, t, onDelete, onToggle }) {
   const id = `details-${source.id}`;
   return (
     <>
-      <button
-        type="button"
-        class="info"
-        popovertarget={id}
-        aria-label={t('Details: {title}', { title })}
-      >
+      <IconButton class="info" popovertarget={id} label={t('Details: {title}', { title })}>
         ⓘ
-      </button>
+      </IconButton>
       <div id={id} class="anchored-panel lesson-details" popover="auto" onToggle={onToggle}>
         <strong>{title}</strong>
         <p>{detail}</p>
@@ -52,7 +48,7 @@ export function LessonCard({ source, records, page, onDelete }) {
   const { title, origin } = sourceLabels(source, t);
   const completed = completedSegments(records ?? [], source.id, source.revision).size;
   return (
-    <div class="lesson-card">
+    <li class="lesson-card">
       <a data-page-link="" href={pageHref('./lesson.html', `#${source.id}`)}>
         <strong>{title}</strong>
         <span>{origin}</span>
@@ -61,6 +57,6 @@ export function LessonCard({ source, records, page, onDelete }) {
         </small>
       </a>
       <LessonDetails {...{ source, t, onDelete }} />
-    </div>
+    </li>
   );
 }

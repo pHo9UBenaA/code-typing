@@ -7,6 +7,7 @@ import { example, registerSource, listSources, forgetSource } from '../../data/l
 import { modeLabel, modeOptions } from '../../practice/mode.js';
 import { SourceError } from '../../practice/source.js';
 import { importLimits, saveImportLimits } from '../shared/segment-settings.jsx';
+import { SectionHeading } from '../shared/section-heading.jsx';
 import { LessonCard } from '../shared/lesson-cards.jsx';
 import { createPicker, SourcePicker } from './source-picker.jsx';
 
@@ -24,10 +25,9 @@ function History({ records, sources, page, notice, onClear }) {
   });
   return (
     <section aria-labelledby="history-title">
-      <div class="section-heading">
-        <small>{t('03 / THIS BROWSER')}</small>
-        <h2 id="history-title">{t('Practice history')}</h2>
-      </div>
+      <SectionHeading id="history-title" caption={t('03 / THIS BROWSER')}>
+        {t('Practice history')}
+      </SectionHeading>
       <p id="totals" role="status">
         {notice ?? (totals.join('\n') || t('No saved lessons yet.'))}
       </p>
@@ -91,11 +91,11 @@ export function mountHome(document, search) {
               <span>{t('Add a lesson')}</span> <span aria-hidden="true">↓</span>
             </a>
           </div>
-          <div id="library">
+          <ul id="library">
             {[example, ...sources].map((source) => (
               <LessonCard key={source.id} {...{ source, records, page }} onDelete={remove} />
             ))}
-          </div>
+          </ul>
         </section>
         <SourcePicker {...{ picker, t }} />
         <History
