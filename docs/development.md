@@ -64,7 +64,7 @@ Run `pnpm run check:secrets` for a standalone tracked-files scan. Disable the ho
 
 ## Additional CI tests
 
-Every push to `main` starts an independent run. To run the same suites locally, install [Betterleaks](#git-hooks), the [browsers](#end-to-end) and the [workflow lint tools](#workflow-lint), then run `pnpm run verify` from the repository root. CI also scans the pushed commit range for secrets.
+Every push to `main` starts an independent run. To run the CI suites and mutation tests locally, install [Betterleaks](#git-hooks), the [browsers](#end-to-end) and the [workflow lint tools](#workflow-lint), then run `pnpm run verify` from the repository root. CI also scans the pushed commit range for secrets.
 
 ### Generated cases and progress checks
 
@@ -96,17 +96,19 @@ pnpm exec playwright install firefox webkit
 pnpm run test:e2e
 ```
 
-GitHub navigation uses local API fixtures, not a live repository. When updating Playwright, also update the pinned Playwright image in [the CI workflow](../.github/workflows/ci.yml) to the matching version.
+GitHub navigation uses local API fixtures, not a live repository. When updating Playwright, also update the pinned Playwright image in both [CI](../.github/workflows/ci.yml) and [Mutation tests](../.github/workflows/mutation.yml) to the matching version.
 
 ### Mutation
 
-To reproduce CI's mutation gate, run:
+On GitHub, select **Actions → Mutation tests → Run workflow**. This workflow runs only on request and does not block Pages deployments.
+
+To run mutation tests locally:
 
 ```sh
 pnpm run test:mutation
 ```
 
-Local runs and CI reuse compatible Mutator snapshots and verify the full suite; a cache miss runs it from scratch. A full-suite score below 90% fails CI; 90% to below 95% passes with a low rating, and 95% or more rates high. Critical sources have a separate gate: undetected mutations in lesson input, progress calculation, Drive sync, local file reading, or saved lesson identity fail regardless of the overall score. Do not lower a gate or mark a survivor accepted just to make CI pass.
+Local and manual workflow runs reuse compatible Mutator snapshots and verify the full suite; a cache miss runs it from scratch. A full-suite score below 90% fails the run; 90% to below 95% passes with a low rating, and 95% or more rates high. Critical sources have a separate gate: undetected mutations in lesson input, progress calculation, Drive sync, local file reading, or saved lesson identity fail regardless of the overall score. Do not lower a gate or mark a survivor accepted just to make the tests pass.
 
 ## Workflow lint
 
