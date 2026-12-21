@@ -1,0 +1,44 @@
+name: Mutation tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    name: Mutation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      options: --user pwuser
+      image: mcr.microsoft.com/playwright:v1.65.0-resolute@sha256:916c9fb63a8340822589dd5c821dae82e8012106bb8515a72f278d97f277446a
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: package.json
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        with:
+          run_install: false
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: mutation-cache
+        with:
+          path: .mutator/scopes/*.json
+          key: mutator-${{ runner.arch }}-${{ hashFiles('.github/workflows/mutation.yml', 'pnpm-lock.yaml', 'vite.config.mjs', 'mutator.config.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mutator-${{ runner.arch }}-${{ hashFiles('.github/workflows/mutation.yml', 'pnpm-lock.yaml', 'vite.config.mjs', 'mutator.config.json') }}-
+      - run: pnpm run test:mutation
+        id: mutation
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && (steps.mutation.outcome == 'success' || steps.mutation.outcome == 'failure') }}
+        with:
+          path: .mutator/scopes/*.json
+          key: ${{ steps.mutation-cache.outputs.cache-primary-key }}

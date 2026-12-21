@@ -74,9 +74,6 @@ jobs:
           - name: Production build and browser journeys
             suite: e2e
             timeout: 15
-          - name: Mutation tests
-            suite: mutation
-            timeout: 60
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -111,21 +108,6 @@ jobs:
         if: matrix.suite == 'e2e'
         with:
           path: dist
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: matrix.suite == 'mutation'
-        id: mutation-cache
-        with:
-          path: .mutator/scopes/*.json
-          key: mutator-${{ runner.arch }}-${{ hashFiles('.github/workflows/ci.yml', 'pnpm-lock.yaml', 'vite.config.mjs', 'mutator.config.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: mutator-${{ runner.arch }}-${{ hashFiles('.github/workflows/ci.yml', 'pnpm-lock.yaml', 'vite.config.mjs', 'mutator.config.json') }}-
-      - run: pnpm run test:mutation
-        if: matrix.suite == 'mutation'
-        id: mutation
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ !cancelled() && (steps.mutation.outcome == 'success' || steps.mutation.outcome == 'failure') }}
-        with:
-          path: .mutator/scopes/*.json
-          key: ${{ steps.mutation-cache.outputs.cache-primary-key }}
 
   checks:
     name: Development checks
