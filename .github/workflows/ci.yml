@@ -107,6 +107,10 @@ jobs:
         if: matrix.suite == 'tests'
       - run: pnpm run test:e2e
         if: matrix.suite == 'e2e'
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: matrix.suite == 'e2e'
+        with:
+          path: dist
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: matrix.suite == 'mutation'
         id: mutation-cache
@@ -137,3 +141,19 @@ jobs:
       - run: |
           printf 'Quality and security: %s\nRuntime checks: %s\n' "$QUALITY_RESULT" "$RUNTIME_RESULT"
           test "$QUALITY_RESULT" = success && test "$RUNTIME_RESULT" = success
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: checks
+    permissions:
+      pages: write # Create the Pages deployment.
+      id-token: write # Let Pages verify the source branch via OIDC.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency: github-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
