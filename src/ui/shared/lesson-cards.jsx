@@ -53,7 +53,7 @@ export function LessonCard({ source, records, page, onDelete }) {
         <strong>{title}</strong>
         <span>{origin}</span>
         <small style={{ visibility: records ? '' : 'hidden' }}>
-          {t('{completed} / {total} segments saved', { completed, total: source.total })}
+          {t('Whole lesson: {completed} / {total} complete', { completed, total: source.total })}
         </small>
       </a>
       <LessonDetails {...{ source, t, onDelete }} />

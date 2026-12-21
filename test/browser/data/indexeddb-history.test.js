@@ -38,12 +38,12 @@ it('releases a blocked upgrade after the other tab closes', async () => {
     otherTab.close();
   }
   expect(await loadHistory()).toEqual([]);
-  const upgraded = await opened(indexedDB.open('code-typing', 4));
+  const upgraded = await opened(indexedDB.open('code-typing', 5));
   upgraded.close();
 });
 
 it('propagates a database version error instead of reporting empty history', async () => {
-  const newer = await opened(indexedDB.open('code-typing', 4));
+  const newer = await opened(indexedDB.open('code-typing', 5));
   newer.close();
   await expect(loadHistory()).rejects.toMatchObject({ name: 'VersionError' });
 });

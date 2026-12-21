@@ -34,7 +34,7 @@ it('keeps source details separate from the practice link and the source picker',
   const card = document.querySelector('.lesson-card');
   expect(card.querySelector('a').textContent).toContain('JavaScript');
   expect(card.querySelector('a strong').textContent).toBe('Filter an array');
-  expect(card.querySelector('a small').textContent).toBe('0 / 1 segments saved');
+  expect(card.querySelector('a small').textContent).toBe('Whole lesson: 0 / 1 complete');
   expect(card.querySelector('[popover] button')).toBeNull();
   const info = card.querySelector('.info');
   expect(info.getAttribute('aria-label')).toBe('Details: Filter an array');
@@ -69,7 +69,7 @@ it.each([
 );
 
 it('names a local source and excludes other files and repeated attempts from card progress', async () => {
-  const { id } = await registerSource({ name: 'index.js', text: 'x\n'.repeat(40) + 'x' });
+  const { id, revision } = await registerSource({ name: 'index.js', text: 'x\n'.repeat(40) + 'x' });
   for (const [key, fileKey, segment] of [
     ['a', id, 0],
     ['b', id, 1],
@@ -79,6 +79,7 @@ it('names a local source and excludes other files and repeated attempts from car
     await saveResult({
       id: key,
       fileKey,
+      revision,
       segment,
       date: 0,
       elapsed: 100,
@@ -92,7 +93,7 @@ it('names a local source and excludes other files and repeated attempts from car
   const card = el('library').lastElementChild;
   expect(card.querySelector('a span').textContent).toBe(`Local file · ${id.slice(3, 10)}`);
   expect(card.querySelector('[popover] p').textContent).toBe('Local file: index.js');
-  expect(card.querySelector('a small').textContent).toBe('2 / 3 segments saved');
+  expect(card.querySelector('a small').textContent).toBe('Whole lesson: 2 / 3 complete');
 });
 
 it('links to a real lesson document and keeps input on the code surface', async () => {
@@ -199,10 +200,11 @@ it('can start a new lesson if a history bookmark no longer exists', async () => 
 it('removes only the selected snapshot and keeps its history and pinned reference', async () => {
   const dir = 'long-folder-name-for-lessons/src';
   const permalink = `https://github.com/octo/demo/blob/${'b'.repeat(40)}/${dir}/index.js`;
-  const { id } = await registerSource({ text: 'x', name: 'index.js', permalink });
+  const { id, revision } = await registerSource({ text: 'x', name: 'index.js', permalink });
   await saveResult({
     id: 'run',
     fileKey: id,
+    revision,
     segment: 0,
     permalink,
     date: 0,
@@ -219,8 +221,12 @@ it('removes only the selected snapshot and keeps its history and pinned referenc
   expect(card.querySelector('a').textContent).toContain('1 / 1');
   expect(card.querySelector('[popover]').textContent).toContain(dir);
   const remove = card.querySelector('[popover] button');
-  vi.stubGlobal('confirm', () => false);
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal('confirm', confirm);
   remove.click();
+  expect(confirm).toHaveBeenCalledWith(
+    'Remove this lesson and its progress? Previous scores are kept.'
+  );
   expect(await listSources()).toHaveLength(1);
   vi.stubGlobal('confirm', () => true);
   const db = indexedDB;

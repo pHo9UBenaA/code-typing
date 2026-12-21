@@ -2,13 +2,13 @@
 
 ## Home library and lesson practice
 
-Open a lesson from the home library or add a local or public GitHub file in section 02. Selecting a file saves a snapshot in this browser, even before the first practice session. Open its card to practice without selecting or fetching the file again. Use the separate information button on the card or beside the lesson title to inspect the source. Remove a snapshot from its home card without deleting practice history. Completed segments appear in section 03, Practice history. Neither local nor GitHub lessons require sign-in.
+Open a lesson from the home library or add a local or public GitHub file in section 02. Selecting a file saves a snapshot in this browser, even before the first practice session. Open its card to practice without selecting or fetching the file again. Use the separate information button on the card or beside the lesson title to inspect the source. Removing a snapshot clears its progress but keeps previous scores. Importing it again starts a new lesson with the current default segment size. Completed segments appear in section 03, Practice history. Neither local nor GitHub lessons require sign-in.
 
 Appearance follows the system color scheme by default; learners can switch to light or dark. Links between the home and lesson pages preserve the chosen appearance and language. Use `?hl=ja` for Japanese or `?hl=en` for English. Regional variants such as `ja-JP` use their base language; a missing, invalid, or unsupported language defaults to English. The URL changes only the interface language, not the typing target or saved history.
 
 ### Splitting a file and continuing practice
 
-The default segment limits are 20 source lines and 1,000 Unicode code points. In **Practice settings** on the home page, **Segment size for new lessons** applies only to new lessons, not ones already in the library. To resize a saved lesson, open it and choose **Practice settings** → **Segment size for this lesson**. Saving a new size restarts progress at the first segment, even if you return to a previous size. Previous scores stay in history.
+The default segment limits are 20 source lines and 1,000 Unicode code points. In **Practice settings** on the home page, **Segment size for new lessons** applies only to new lessons, not ones already in the library. To resize a saved lesson, open it and choose **Practice settings** → **Segment size for this lesson**. Saving a new size restarts progress at the first segment, even if you return to a previous size. If you have saved progress, confirm the change or cancel to keep your current size and progress. Choose **Reset lesson progress** to start over without resizing. Both actions keep previous scores.
 
 Split the LF-normalized file into source segments. Take as many whole lines as fit both limits, counting LF with the preceding line. Only split within a line if that line alone exceeds the character limit. Keep blank lines and the final LF; concatenating the nonempty source segments must reproduce the normalized file exactly.
 
@@ -30,7 +30,7 @@ Use **Practice settings** in the header to set what to skip. Both syntax options
 
 Other extensions, including `.tsx`, do not support syntax skipping. Skipped text remains visible but does not require typing or affect WPM. Comment markers in strings and Python docstrings remain targets. JavaScript and TypeScript can skip explicit semicolons ending recognized statements or declarations, not `for` header separators, empty statements, or type-member separators. In code-lines-only mode, lines containing only omitted syntax and whitespace need no Enter. All-lines mode requires every source LF, even inside skipped comments. Whitespace separating code from omitted text at a line edge does not need typing.
 
-If no targets remain or syntax analysis fails, change the options or turn them off to continue. Progress and history totals are separate for full text and each option combination. The library card always shows full-text progress.
+If no targets remain or syntax analysis fails, change the options or turn them off to continue. Completing a segment counts once across all options, even if you skipped some characters. A segment skipped in its entirety earns no completion. The library counts all segments that can be practiced, including those that require enabling indentation or Enter on blank lines. Practice counts only the segments available with the current settings. For example, skipping two comment-only segments can give you 8/8 in practice and 8/10 in the library. History still groups scores by the options used.
 
 ### What counts as a result
 

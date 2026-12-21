@@ -1,9 +1,11 @@
 function openHistory() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('code-typing', 3);
-    request.onupgradeneeded = ({ oldVersion }) => {
-      if (oldVersion < 1) request.result.createObjectStore('lessons', { keyPath: 'id' });
-      if (oldVersion === 2) request.result.deleteObjectStore('sources');
+    const request = indexedDB.open('code-typing', 4);
+    request.onupgradeneeded = () => {
+      // Pre-release results used option-dependent segment numbers, not source positions.
+      const previousStores = Array.from(request.result.objectStoreNames);
+      for (const name of previousStores) request.result.deleteObjectStore(name);
+      request.result.createObjectStore('lessons', { keyPath: 'id' });
       request.result.createObjectStore('sources', { keyPath: 'id' });
       request.result.createObjectStore('sourceBodies');
     };

@@ -2,9 +2,8 @@ import { render } from 'preact';
 import { modeLabel, modeOptions } from '../../practice/mode.js';
 import { lessonLanguage } from '../../practice/options.js';
 import { applicableMode, lessonOptions } from './options.js';
-import { fileProgress, wordsPerMinute } from '../../practice/progress.js';
-import { defaultLimits } from '../../practice/source.js';
-import { example, getSource, resizeSource } from '../../data/library.js';
+import { completedSegments, fileProgress, wordsPerMinute } from '../../practice/progress.js';
+import { example, getSource, resetProgress, resizeSource } from '../../data/library.js';
 import { loadHistory, saveResult } from '../../data/indexeddb-history.js';
 import { LessonDetails } from '../shared/lesson-cards.jsx';
 import { describe, mountPage } from '../shared/page.jsx';
@@ -56,7 +55,7 @@ export async function mountPractice(document, search, hash = '') {
     optionsNotice = '',
     storageNotice = '';
   const preferredMode = () => applicableMode(settings.readMode(), language);
-  const progress = () => fileProgress(records, source?.id, segments, source?.revision, mode);
+  const progress = () => fileProgress(records, source?.id, segments, source?.revision);
   function segmentLabel(segment, i) {
     return t('{part}/{total} · lines {first}–{last}', {
       part: i + 1,
@@ -82,7 +81,12 @@ export async function mountPractice(document, search, hash = '') {
               </span>
             </div>
             <span id="progress" hidden={!segments.length}>
-              {t('{completed} / {total} segments saved', { completed, total: segments.length })}
+              {segments.length < source?.total
+                ? t('With these settings: {completed} / {total} complete', {
+                    completed,
+                    total: segments.length,
+                  })
+                : t('{completed} / {total} segments saved', { completed, total: segments.length })}
             </span>
             <span id="active-segment">
               {active && segmentLabel(active, index)}
@@ -240,7 +244,7 @@ export async function mountPractice(document, search, hash = '') {
       ...(source.revision ? { revision: source.revision } : {}),
       ...(mode ? { mode } : {}),
       ...(source.permalink ? { permalink: source.permalink } : {}),
-      segment: index,
+      segment: segments[index].sourceIndex,
       elapsed: now - started,
       inputs,
       mistakes,
@@ -270,18 +274,21 @@ export async function mountPractice(document, search, hash = '') {
     }
     redraw();
   }
+  async function applySource(update) {
+    source = await update;
+    stop();
+    configureSource();
+    return prepare();
+  }
   function configureSource() {
     options = lessonOptions(source.text, language, source.limits);
     if (source !== example)
       settings.setSegmentEditor({
         source,
-        limits: source.limits ?? defaultLimits,
-        onSave: async (limits) => {
-          source = await resizeSource(source, limits);
-          stop();
-          configureSource();
-          await prepare();
-        },
+        limits: source.limits,
+        hasProgress: () => completedSegments(records, source.id, source.revision).size > 0,
+        onSave: (limits) => applySource(resizeSource(source, limits)),
+        onReset: () => applySource(resetProgress(source)),
       });
   }
   redraw();

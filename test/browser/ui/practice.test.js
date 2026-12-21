@@ -62,6 +62,7 @@ it('starts in system appearance and can switch either way without losing the les
     'id',
     'inputs',
     'mistakes',
+    'revision',
     'segment',
   ]);
   expect(record.inputs).toBe(7);

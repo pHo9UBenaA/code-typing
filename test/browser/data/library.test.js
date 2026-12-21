@@ -4,17 +4,19 @@ import { loadHistory, transact } from '../../../src/data/indexeddb-history.js';
 import { defaultLimits } from '../../../src/practice/source.js';
 import {
   registerSource,
+  resetProgress,
   resizeSource,
   listSources,
   forgetSource,
   getSource,
 } from '../../../src/data/library.js';
 
-it('keeps history but drops uncompressed snapshots on upgrade', async () => {
-  const request = indexedDB.open('code-typing', 2);
+it('starts with an empty library and history after a pre-release upgrade', async () => {
+  const request = indexedDB.open('code-typing', 3);
   request.onupgradeneeded = () => {
     request.result.createObjectStore('lessons', { keyPath: 'id' }).put({ id: 'legacy' });
-    request.result.createObjectStore('sources', { keyPath: 'id' }).put({ id: 'old', text: 'x' });
+    request.result.createObjectStore('sources', { keyPath: 'id' }).put({ id: 'old' });
+    request.result.createObjectStore('sourceBodies');
   };
   await new Promise((resolve) => {
     request.onsuccess = () => {
@@ -23,7 +25,7 @@ it('keeps history but drops uncompressed snapshots on upgrade', async () => {
     };
   });
   expect(await listSources()).toEqual([]);
-  expect(await loadHistory()).toEqual([{ id: 'legacy' }]);
+  expect(await loadHistory()).toEqual([]);
 });
 
 const readBody = (id) => transact('readonly', (store) => store.get(id), 'sourceBodies');
@@ -32,10 +34,10 @@ it('lists only metadata and keeps the gzip body separate until deletion', async 
   const text = 'const value = 42;\r\n'.repeat(200);
   const source = await registerSource({ name: 'large.js', text });
   const body = await readBody(source.id);
-  expect(body).toBeInstanceOf(Blob);
-  expect(body.size).toBeLessThan(text.length);
+  expect(body).toBeInstanceOf(ArrayBuffer);
+  expect(body.byteLength).toBeLessThan(text.length);
   expect(
-    await new Response(body.stream().pipeThrough(new DecompressionStream('gzip'))).text()
+    await new Response(new Response(body).body.pipeThrough(new DecompressionStream('gzip'))).text()
   ).toBe(text);
   const compress = vi.spyOn(globalThis, 'CompressionStream');
   const { text: original, ...metadata } = await resizeSource(source, {
@@ -84,20 +86,18 @@ it('keeps both records if deleting the body fails', async () => {
   expect(await getSource(saved.id)).toEqual(saved);
 });
 
-it.each([
-  [undefined, 'v2:0c48a65fe0a19b39e7fd6a3b87a5850963f6f610ac717573ea822abd92748f27'],
-  [
-    `https://github.com/octo/demo/blob/${'1'.repeat(40)}/hello.txt`,
-    'v2:93479bc18b484ce94cf1d5a0b92acedc52080c082dd8bcb541cabe156dd5d120',
-  ],
-])(
-  'reimporting a v2 lesson preserves existing bookmarks and checkpoints',
-  async (permalink, savedKey) => {
-    const result = await registerSource({ name: 'hello.txt', text: 'hello', permalink });
-    expect(result.id).toBe(savedKey);
-    expect(await getSource(savedKey)).toEqual(result);
-  }
-);
+it('starts fresh with current defaults after removing and reimporting the same lesson', async () => {
+  const input = { name: 'hello.txt', text: 'hello' };
+  const original = await registerSource(input);
+  await forgetSource(original.id);
+  const limits = { maxLines: 1, maxPoints: 2 };
+  const imported = await registerSource(input, { limits });
+  expect(imported.id).toBe(original.id);
+  expect(imported.limits).toEqual(limits);
+  expect(imported.revision).not.toBe(original.revision);
+  await forgetSource(imported.id);
+  expect((await registerSource(input)).revision).not.toBe(original.revision);
+});
 
 it('rejects a whitespace-only source without creating a saved lesson', async () => {
   await expect(registerSource({ name: 'blank.js', text: '\t  \n' })).rejects.toThrow(
@@ -106,10 +106,10 @@ it('rejects a whitespace-only source without creating a saved lesson', async () 
   expect(await listSources()).toEqual([]);
 });
 
-it('accepts a blank lesson with a line break in all-lines mode without adding full-text progress', async () => {
+it('accepts a blank lesson with a line break in all-lines mode and counts its Enter-only segment', async () => {
   const options = { enterLines: 'all' };
   const source = await registerSource({ name: 'blank.txt', text: '  \n' }, options);
-  expect(source.total).toBe(0);
+  expect(source.total).toBe(1);
   await expect(registerSource({ name: 'spaces.txt', text: '\t' }, options)).rejects.toThrow(
     'nothing to type'
   );
@@ -128,6 +128,23 @@ it('reuses a local snapshot only for the same name and text, independently of Gi
   );
   expect(new Set([id, ...ids]).size).toBe(4);
   expect(await listSources()).toHaveLength(4);
+});
+
+it('counts indentation-only chunks and blank lines but not unreachable trailing spaces', async () => {
+  const saved = await registerSource(
+    { name: 'indent.txt', text: '  a\n\n  ' },
+    {
+      limits: { maxLines: 1, maxPoints: 2 },
+    }
+  );
+  expect(saved.total).toBe(3);
+});
+
+it('does not overwrite a new split when resetting progress from a stale tab', async () => {
+  const original = await registerSource({ name: 'same.txt', text: 'a\nb' });
+  const resized = await resizeSource(original, { ...defaultLimits, maxLines: 1 });
+  await expect(resetProgress(original)).rejects.toThrow('aborted');
+  expect(await getSource(original.id)).toEqual(resized);
 });
 
 it('preserves the saved boundaries and progress revision on reimport or unchanged settings', async () => {
@@ -159,16 +176,14 @@ it.each(['maxLines', 'maxPoints'])(
 it('does not recreate metadata when another tab removed the source before resize', async () => {
   const source = await registerSource({ name: 'gone.txt', text: 'x' });
   await forgetSource(source.id);
-  await expect(resizeSource(source, { ...defaultLimits, maxLines: 1 })).rejects.toThrow(
-    'Lesson no longer exists.'
-  );
+  await expect(resizeSource(source, { ...defaultLimits, maxLines: 1 })).rejects.toThrow('aborted');
   expect(await listSources()).toEqual([]);
 });
 
 it('rejects imports and resizes when the snapshot cannot be written', async () => {
   const input = { name: 'original.txt', text: 'a\nb' };
   const saved = await registerSource(input);
-  expect(saved.revision).toBeUndefined();
+  expect(saved.revision).toEqual(expect.any(String));
   vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
     throw new Error('Write failed');
   });

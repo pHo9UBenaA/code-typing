@@ -1,10 +1,8 @@
-// Preserve existing mode keys so saved preferences and progress still match.
 export function modeKey({ comments, terminators, enterLines, typeIndent }) {
-  const syntax =
-    comments && terminators ? 'both' : comments ? 'comments' : terminators ? 'terminators' : '';
   return (
     [
-      syntax,
+      comments && 'comments',
+      terminators && 'terminators',
       enterLines === 'none' && 'skip-enter',
       enterLines === 'all' && 'enter-all',
       typeIndent && 'type-indent',
@@ -17,8 +15,8 @@ export function modeKey({ comments, terminators, enterLines, typeIndent }) {
 export function modeOptions(key) {
   const parts = key?.split('+') ?? [];
   return {
-    comments: parts.includes('comments') || parts.includes('both'),
-    terminators: parts.includes('terminators') || parts.includes('both'),
+    comments: parts.includes('comments'),
+    terminators: parts.includes('terminators'),
     enterLines: parts.includes('skip-enter')
       ? 'none'
       : parts.includes('enter-all')

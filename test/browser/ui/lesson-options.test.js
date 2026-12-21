@@ -46,7 +46,7 @@ it.each([
     expect(loadRanges).not.toHaveBeenCalled();
     el('finish').click();
     await toggle(enter === 'code' ? 'enter-none' : 'enter-code');
-    expect(el('progress').textContent).toBe('0 / 1 segments saved');
+    expect(el('progress').textContent).toBe('1 / 1 segments saved');
   }
 );
 
@@ -75,11 +75,11 @@ it('loads syntax on demand and reuses ranges across both independent options', a
   );
   await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
   expect(await loadHistory()).toMatchObject([
-    { fileKey: source.id, mode: 'both', inputs: 1, mistakes: 0 },
+    { fileKey: source.id, mode: 'comments+terminators', inputs: 1, mistakes: 0 },
   ]);
   el('finish').click();
   await toggle('skip-comments');
-  expect(el('progress').textContent).toBe('0 / 1 segments saved');
+  expect(el('progress').textContent).toBe('1 / 1 segments saved');
   el('start').click();
   expect(el('code').querySelector('.cursor').textContent).toBe('/');
   el('stop').click();
@@ -207,7 +207,7 @@ it.each([
   loadPage('index.html');
   await mountHome(document, '');
   expect(el('library').lastElementChild.querySelector('small').textContent).toBe(
-    `${mode ? 0 : 1} / 1 segments saved`
+    'Whole lesson: 1 / 1 complete'
   );
   if (mode) expect(el('history').textContent).toContain(label);
 });
@@ -219,8 +219,22 @@ it('removes a fully skipped segment from numbering without treating the whole fi
   await toggle('skip-comments');
   expect(el('segment').options).toHaveLength(1);
   expect(el('segment').value).toContain('lines 21–22');
-  expect(el('progress').textContent).toBe('0 / 1 segments saved');
+  expect(el('progress').hidden).toBe(false);
+  expect(el('progress').textContent).toBe('With these settings: 0 / 1 complete');
   expect(el('options-notice').textContent).toBe('');
+  el('start').click();
+  type('x');
+  await vi.waitFor(() =>
+    expect(el('progress').textContent).toBe('With these settings: 1 / 1 complete')
+  );
+  expect(await loadHistory()).toMatchObject([{ segment: 1 }]);
+  el('finish').click();
+  await toggle('skip-comments');
+  expect(el('progress').textContent).toBe('1 / 2 segments saved');
+  expect(el('segment').selectedIndex).toBe(0);
+  loadPage('index.html');
+  await mountHome(document, '');
+  expect(el('library').lastElementChild.textContent).toContain('Whole lesson: 1 / 2 complete');
 });
 
 it('restores the visible settings after Back and synchronizes them when storage changes', async () => {
@@ -229,7 +243,7 @@ it('restores the visible settings after Back and synchronizes them when storage 
   await mountHome(view.document, '');
   const comments = view.document.getElementById('skip-comments');
   const terminators = view.document.getElementById('skip-terminators');
-  view.localStorage.setItem('code-typing:practice-mode', 'both');
+  view.localStorage.setItem('code-typing:practice-mode', 'comments+terminators');
   view.dispatchEvent(Object.assign(new view.Event('pageshow'), { persisted: true }));
   expect([comments.checked, terminators.checked]).toEqual([true, true]);
   view.localStorage.clear();
@@ -276,6 +290,7 @@ it('keeps full text available for unsupported and unparsable sources', async () 
   vi.mocked(loadRanges).mockResolvedValueOnce({ comments: [[0, 3]], terminators: [] });
   await toggle('skip-comments');
   expect(el('segment').options).toHaveLength(0);
+  expect(el('progress').hidden).toBe(true);
   expect(el('start').disabled).toBe(true);
   expect(el('options-notice').textContent).toContain('Nothing to type');
 });

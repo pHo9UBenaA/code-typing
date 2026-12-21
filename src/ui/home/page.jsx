@@ -135,7 +135,7 @@ export function mountHome(document, search) {
     });
   }
   async function remove(source) {
-    if (!confirm(t('Remove this saved code? Practice history will be kept.'))) return;
+    if (!confirm(t('Remove this lesson and its progress? Previous scores are kept.'))) return;
     try {
       await forgetSource(source.id);
       await refresh();

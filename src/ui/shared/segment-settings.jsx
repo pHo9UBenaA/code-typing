@@ -16,18 +16,24 @@ export function saveImportLimits(view, limits) {
   view.localStorage.setItem(storageKey, JSON.stringify(limits));
 }
 
-export function SegmentSettings({ source, limits, onSave, t }) {
+export function SegmentSettings({ source, limits, onSave, onReset, hasProgress, t }) {
   const [draft, setDraft] = useState(limits);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const valid = validLimits(draft);
   const changed = draft.maxLines !== limits.maxLines || draft.maxPoints !== limits.maxPoints;
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault();
-    if (!changed || !valid || saving) return;
+    if (!changed || !valid) return;
+    void save(() => onSave(draft), hasProgress?.());
+  }
+  async function save(action, confirmReset) {
+    if (saving) return;
+    if (confirmReset && !confirm(t('Reset progress for this lesson? Previous scores are kept.')))
+      return;
     setSaving(true);
     try {
-      await onSave(draft);
+      await action();
       setNotice(t('Saved in this browser.'));
     } catch {
       setNotice(t('Could not save practice settings in this browser.'));
@@ -62,17 +68,22 @@ export function SegmentSettings({ source, limits, onSave, t }) {
         ))}
         {source && valid && (
           <p>
-            {t('Full text: {count} segments', {
+            {t('Segments in lesson: {count}', {
               count: changed ? segmentCount(source.text, draft) : source.total,
             })}
           </p>
         )}
-        {source && (
+        {source && changed && valid && (
           <p class="settings-hint">
-            {t('Saving restarts this lesson from the first segment. Previous scores are kept.')}
+            {t('Saving resets progress for this lesson. Previous scores are kept.')}
           </p>
         )}
         <button disabled={!valid || !changed || saving}>{t('Save segment size')}</button>
+        {onReset && !changed && (
+          <button type="button" onClick={() => save(onReset, true)}>
+            {t('Reset lesson progress')}
+          </button>
+        )}
         <p role="status" class="settings-notice">
           {notice}
         </p>

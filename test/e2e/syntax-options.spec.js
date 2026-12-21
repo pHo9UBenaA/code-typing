@@ -58,7 +58,7 @@ for (const [name, code, expected, mode] of [
     await expect(page.getByLabel('Skip statement semicolons', { exact: true })).toBeChecked();
     await page.locator('#home-link').click();
     await expect(page.locator('#history')).toContainText(mode);
-    await expect(file).toContainText('0 / 1');
+    await expect(file).toContainText('1 / 1');
   });
 }
 
@@ -81,7 +81,7 @@ test('settings changes leave current input and history alone until the next prac
   await page.getByRole('button', { name: 'Choose a segment' }).click();
   await page.getByRole('button', { name: 'Start segment' }).click();
   await expect(page.locator('#active-segment')).toContainText('Skip statement semicolons');
-  await expect(page.locator('#progress')).toHaveText('0 / 1 segments saved');
+  await expect(page.locator('#progress')).toHaveText('1 / 1 segments saved');
   await page.locator('#home-link').click();
   await expect(page.locator('#history li')).toHaveCount(1);
   await expect(page.locator('#history')).not.toContainText('Skip statement semicolons');

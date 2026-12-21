@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { fileProgress, historyTotals, wordsPerMinute } from '../../../src/practice/progress.js';
 
@@ -6,22 +7,24 @@ it('measures completed text, not extra keystrokes, in five-character words', () 
   expect(wordsPerMinute({ inputs: 1, corrections: 0, elapsed: 0 })).toBeNull();
 });
 
-it('only counts results from the current split and practice mode', () => {
-  const base = { fileKey: 'a', segment: 0 };
-  const records = [
-    base,
-    { ...base, revision: 'old' },
-    { ...base, revision: 'new', mode: 'comments' },
-    { ...base, revision: 'new', segment: 1 },
-  ];
-  expect(fileProgress(records, 'a', ['first', 'second'], 'new')).toEqual({
-    completed: 1,
-    firstUnfinished: 0,
-  });
-  expect(fileProgress(records, 'a', ['first', 'second'], 'new', 'comments')).toEqual({
-    completed: 1,
-    firstUnfinished: 1,
-  });
+it('shares completions across modes without counting hidden or previous segments', () => {
+  fc.assert(
+    fc.property(fc.array(fc.boolean()), fc.array(fc.nat(30)), (visible, attempts) => {
+      const segments = visible.flatMap((show, sourceIndex) => (show ? [{ sourceIndex }] : []));
+      const records = attempts.map((segment) => ({
+        fileKey: 'a',
+        revision: 'new',
+        mode: 'comments',
+        segment,
+      }));
+      records.push({ fileKey: 'a', revision: 'old', segment: 0 });
+      const done = segments.map(({ sourceIndex }) => attempts.includes(sourceIndex));
+      expect(fileProgress(records, 'a', segments, 'new')).toEqual({
+        completed: done.filter(Boolean).length,
+        firstUnfinished: done.indexOf(false),
+      });
+    })
+  );
 });
 
 it('counts repeats in history but only once toward the matching file', () => {
@@ -34,7 +37,7 @@ it('counts repeats in history but only once toward the matching file', () => {
     elapsed: 200,
   });
   const records = Object.freeze([row, row, { ...row, fileKey: 'other', segment: 1 }]);
-  expect(fileProgress(records, 'a', ['first', 'next'])).toEqual({
+  expect(fileProgress(records, 'a', [{ sourceIndex: 0 }, { sourceIndex: 1 }])).toEqual({
     completed: 1,
     firstUnfinished: 1,
   });
