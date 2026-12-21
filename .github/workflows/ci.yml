@@ -1,15 +1,14 @@
 name: CI
 
 on:
-  pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions: {}
+# A newer push must not replace an earlier run waiting for a runner.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   quality:
@@ -46,11 +45,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - run: pnpm run setup:betterleaks
       - run: pnpm run check:secrets
-      - name: Scan pull request commits for secrets
-        if: github.event_name == 'pull_request'
+      - name: Scan pushed commits for secrets
+        if: github.event.before != '0000000000000000000000000000000000000000'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         run: pnpm run check:secrets history "$BASE_SHA" "$HEAD_SHA"
       - run: pnpm run ci
       - run: pnpm run test:hook
@@ -72,6 +71,9 @@ jobs:
           - name: Tests and coverage
             suite: tests
             timeout: 20
+          - name: Production build and browser journeys
+            suite: e2e
+            timeout: 15
           - name: Mutation tests
             suite: mutation
             timeout: 60
@@ -86,10 +88,25 @@ jobs:
         with:
           run_install: false
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.suite == 'tests'
+        with:
+          path: .tools/bin/quint-*
+          key: quint-${{ runner.arch }}-${{ hashFiles('test/formal/check.sh') }}
+      - run: pnpm run test:extended
+        if: matrix.suite == 'tests'
+        env:
+          QUINT_SEED: ${{ github.run_id }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.suite == 'tests'
+        with:
+          path: .tools/bench
+          key: bench-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'test/bench/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bench-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'test/bench/**') }}-
+      - run: pnpm run bench
         if: matrix.suite == 'tests'
       - run: pnpm run test:e2e
-        if: matrix.suite == 'tests'
+        if: matrix.suite == 'e2e'
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: matrix.suite == 'mutation'
         id: mutation-cache

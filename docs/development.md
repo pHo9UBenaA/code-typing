@@ -64,7 +64,20 @@ Run `pnpm run check:secrets` for a standalone tracked-files scan. Disable the ho
 
 ## Additional CI tests
 
-Run these commands from the repository root.
+Every push to `main` starts an independent run. To run the same suites locally, install [Betterleaks](#git-hooks), the [browsers](#end-to-end) and the [workflow lint tools](#workflow-lint), then run `pnpm run verify` from the repository root. CI also scans the pushed commit range for secrets.
+
+### Generated cases and progress checks
+
+The hook uses short input sequences, pairwise typing options and a fixed IndexedDB trace. `pnpm run test:extended` runs Vitest once with coverage, larger generated samples, three-way typing options and Quint traces. To reproduce a fast-check failure, pass the reported `seed` and `path` to the failing `fc.assert` and rerun the same suite.
+
+- `pnpm run test:conformance` replays the fixed save, abort, retry and reset sequence without Quint.
+- `pnpm run test:formal` checks the [Quint model](../test/formal/progress.qnt), checks the fixed trace against it and replays generated traces in Chromium. To reproduce a CI run, set `QUINT_SEED` to the run ID printed in the log.
+
+The formal and extended commands download a checksum-pinned Quint binary on first use (Linux or macOS, x64 or arm64). The model checks every reachable transition for one segment and one pending save, including a reset before a delayed write. It does not model arbitrary browser scheduling or Drive sync.
+
+### Input performance
+
+Run `pnpm run bench` twice to compare insertions against the preceding local run. Remove `.tools/bench/` to reset the baseline. CI compares against the latest compatible cached results when available. Timing differences are reported, not gated.
 
 ### Git integration
 
