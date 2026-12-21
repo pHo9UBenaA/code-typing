@@ -126,6 +126,9 @@ it('reuses a local snapshot only for the same name and text, independently of Gi
       { ...source, permalink: `https://github.com/example/demo/blob/${'f'.repeat(40)}/index.js` },
     ].map(async (input) => (await registerSource(input)).id)
   );
+  // Distinct but renamed keys would orphan existing v2 lessons on reimport.
+  expect(id).toBe('v2:7b1747d2dfb6cfd68264aea84b1c5f99de89b8852d6f610e40a6a529a0fee8c2');
+  expect(ids.at(-1)).toBe('v2:3b12d664a48144581be12312c6d173a6c68b1edeb5fc75f50ba8062fbe312e85');
   expect(new Set([id, ...ids]).size).toBe(4);
   expect(await listSources()).toHaveLength(4);
 });
