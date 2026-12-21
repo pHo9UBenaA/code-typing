@@ -1,5 +1,5 @@
 import { checkpointKey, defaultLimits, splitSource, SourceError } from '../practice/source.js';
-import { transact } from './indexeddb-history.js';
+import { transact, transactStores } from './indexeddb-history.js';
 
 export const example = {
   id: 'example-filter',
@@ -7,27 +7,65 @@ export const example = {
   text: 'const scores = [12, 8, 15];\n\nconst passing = scores.filter(score => score >= 10);',
   total: 1,
 };
-export const getSource = (id) => transact('readonly', (store) => store.get(id), 'sources');
+
+const sourceStores = ['sources', 'sourceBodies'];
+
+export async function getSource(id) {
+  const [metadata, body] = await transactStores('readonly', sourceStores, (sources, bodies) => [
+    sources.get(id),
+    bodies.get(id),
+  ]);
+  if (!metadata) return undefined;
+  const stream = body.stream().pipeThrough(new DecompressionStream('gzip'));
+  const bytes = await new Response(stream).arrayBuffer();
+  const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+  return { ...metadata, text };
+}
+
 export const listSources = () => transact('readonly', (store) => store.getAll(), 'sources');
-export const forgetSource = (id) => transact('readwrite', (store) => store.delete(id), 'sources');
+
+export async function forgetSource(id) {
+  await transactStores('readwrite', sourceStores, (sources, bodies) => [
+    sources.delete(id),
+    bodies.delete(id),
+  ]);
+}
 
 export function segmentCount(text, limits) {
   return splitSource(text, limits).filter((segment) => segment.target).length;
 }
 
-const saveSource = (source) => transact('readwrite', (store) => store.put(source), 'sources');
+async function saveSource({ text, ...metadata }) {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+  const body = await new Response(stream).blob();
+  await transactStores('readwrite', sourceStores, (sources, bodies) => [
+    sources.put(metadata),
+    bodies.put(body, metadata.id),
+  ]);
+}
 
 export async function resizeSource(source, limits) {
   const current = source.limits ?? defaultLimits;
   if (current.maxLines === limits.maxLines && current.maxPoints === limits.maxPoints) return source;
+  const { text, ...metadata } = source;
   const updated = {
-    ...source,
+    ...metadata,
     limits,
-    total: segmentCount(source.text, limits),
+    total: segmentCount(text, limits),
     revision: crypto.randomUUID(),
   };
-  await saveSource(updated);
-  return updated;
+  // A plain put would recreate metadata for a lesson deleted in another tab.
+  const cursor = await transact(
+    'readwrite',
+    (store) => {
+      const request = store.openCursor(source.id);
+      request.onsuccess = () => request.result?.update(updated);
+      return request;
+    },
+    'sources'
+  );
+  if (!cursor) throw new Error('Lesson no longer exists.');
+  return { ...updated, text };
 }
 
 export async function registerSource(

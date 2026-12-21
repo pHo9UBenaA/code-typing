@@ -1,4 +1,6 @@
+import fc from 'fast-check';
 import { expect, it, vi } from 'vitest';
+import { loadHistory, transact } from '../../../src/data/indexeddb-history.js';
 import { defaultLimits } from '../../../src/practice/source.js';
 import {
   registerSource,
@@ -8,10 +10,12 @@ import {
   getSource,
 } from '../../../src/data/library.js';
 
-it('preserves existing results when adding the snapshot store to an older profile', async () => {
-  const request = indexedDB.open('code-typing', 1);
-  request.onupgradeneeded = () =>
+it('keeps history but drops uncompressed snapshots on upgrade', async () => {
+  const request = indexedDB.open('code-typing', 2);
+  request.onupgradeneeded = () => {
     request.result.createObjectStore('lessons', { keyPath: 'id' }).put({ id: 'legacy' });
+    request.result.createObjectStore('sources', { keyPath: 'id' }).put({ id: 'old', text: 'x' });
+  };
   await new Promise((resolve) => {
     request.onsuccess = () => {
       request.result.close();
@@ -19,8 +23,65 @@ it('preserves existing results when adding the snapshot store to an older profil
     };
   });
   expect(await listSources()).toEqual([]);
-  const { loadHistory } = await import('../../../src/data/indexeddb-history.js');
   expect(await loadHistory()).toEqual([{ id: 'legacy' }]);
+});
+
+const readBody = (id) => transact('readonly', (store) => store.get(id), 'sourceBodies');
+
+it('lists only metadata and keeps the gzip body separate until deletion', async () => {
+  const text = 'const value = 42;\r\n'.repeat(200);
+  const source = await registerSource({ name: 'large.js', text });
+  const body = await readBody(source.id);
+  expect(body).toBeInstanceOf(Blob);
+  expect(body.size).toBeLessThan(text.length);
+  expect(
+    await new Response(body.stream().pipeThrough(new DecompressionStream('gzip'))).text()
+  ).toBe(text);
+  const compress = vi.spyOn(globalThis, 'CompressionStream');
+  const { text: original, ...metadata } = await resizeSource(source, {
+    ...defaultLimits,
+    maxLines: 1,
+  });
+  expect(compress).not.toHaveBeenCalled();
+  const decompress = vi.spyOn(globalThis, 'DecompressionStream');
+  expect(await listSources()).toEqual([metadata]);
+  expect(decompress).not.toHaveBeenCalled();
+  decompress.mockRestore();
+  expect((await getSource(source.id)).text).toBe(original);
+  await forgetSource(source.id);
+  expect(await readBody(source.id)).toBeUndefined();
+});
+
+it('round-trips Unicode, leading BOMs and line endings exactly', async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.string({ unit: 'binary' }), async (suffix) => {
+      const text = `\uFEFFx\r\n😀\t${suffix}`;
+      const { id } = await registerSource({ name: 'unicode.txt', text });
+      expect((await getSource(id)).text).toBe(text);
+    }),
+    { numRuns: 25 }
+  );
+});
+
+it('rolls back metadata if writing the body throws', async () => {
+  const put = IDBObjectStore.prototype.put;
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (...args) {
+    if (this.name === 'sourceBodies') throw new Error('Body write failed');
+    return put.apply(this, args);
+  });
+  await expect(registerSource({ name: 'test.js', text: 'x' })).rejects.toThrow('Body write failed');
+  expect(await listSources()).toEqual([]);
+});
+
+it('keeps both records if deleting the body fails', async () => {
+  const saved = await registerSource({ name: 'test.js', text: 'x' });
+  const remove = IDBObjectStore.prototype.delete;
+  vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (id) {
+    if (this.name === 'sourceBodies') throw new Error('Body delete failed');
+    return remove.call(this, id);
+  });
+  await expect(forgetSource(saved.id)).rejects.toThrow('Body delete failed');
+  expect(await getSource(saved.id)).toEqual(saved);
 });
 
 it.each([
@@ -95,6 +156,15 @@ it.each(['maxLines', 'maxPoints'])(
   }
 );
 
+it('does not recreate metadata when another tab removed the source before resize', async () => {
+  const source = await registerSource({ name: 'gone.txt', text: 'x' });
+  await forgetSource(source.id);
+  await expect(resizeSource(source, { ...defaultLimits, maxLines: 1 })).rejects.toThrow(
+    'Lesson no longer exists.'
+  );
+  expect(await listSources()).toEqual([]);
+});
+
 it('rejects imports and resizes when the snapshot cannot be written', async () => {
   const input = { name: 'original.txt', text: 'a\nb' };
   const saved = await registerSource(input);
@@ -103,10 +173,14 @@ it('rejects imports and resizes when the snapshot cannot be written', async () =
     throw new Error('Write failed');
   });
   await expect(registerSource({ ...input, name: 'new.txt' })).rejects.toThrow('Write failed');
+  vi.spyOn(IDBObjectStore.prototype, 'openCursor').mockImplementation(() => {
+    throw new Error('Write failed');
+  });
   await expect(resizeSource(saved, { ...defaultLimits, maxLines: 1 })).rejects.toThrow(
     'Write failed'
   );
-  expect(await listSources()).toEqual([saved]);
+  expect(await getSource(saved.id)).toEqual(saved);
+  expect(await listSources()).toHaveLength(1);
 });
 
 it('stores snapshots before practice and isolates files and revisions with identical text', async () => {
