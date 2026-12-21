@@ -1,5 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
+
+function progressTraces(directory) {
+  if (!directory) return {};
+  const names = ['retryTest', ...Array.from({ length: 8 }, (_, i) => `run-${i}`)];
+  return Object.fromEntries(
+    names.map((name) => {
+      const { states } = JSON.parse(readFileSync(join(directory, `${name}.json`), 'utf8'));
+      return [name, states.map(({ event, state }) => ({ event, ...state }))];
+    })
+  );
+}
 
 export default defineConfig({
   base: './',
@@ -34,6 +47,7 @@ export default defineConfig({
         },
         test: {
           name: 'browser',
+          provide: { progressTraces: progressTraces(process.env.QUINT_TRACES) },
           include: ['test/browser/**/*.test.{js,ts}'],
           setupFiles: ['test/browser/setup.js'],
           browser: {

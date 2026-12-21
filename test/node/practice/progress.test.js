@@ -19,11 +19,15 @@ it('shares completions across modes without counting hidden or previous segments
       }));
       records.push({ fileKey: 'a', revision: 'old', segment: 0 });
       const done = segments.map(({ sourceIndex }) => attempts.includes(sourceIndex));
-      expect(fileProgress(records, 'a', segments, 'new')).toEqual({
+      const progress = fileProgress(records, 'a', segments, 'new');
+      expect(progress).toEqual({
         completed: done.filter(Boolean).length,
         firstUnfinished: done.indexOf(false),
       });
-    })
+      const replayed = [...records.toReversed(), ...records];
+      expect(fileProgress(replayed, 'a', segments, 'new')).toEqual(progress);
+    }),
+    { numRuns: process.env.EXTENDED_TESTS === '1' ? 1000 : 100 }
   );
 });
 

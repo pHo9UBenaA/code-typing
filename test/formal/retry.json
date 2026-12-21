@@ -1,0 +1,104 @@
+[
+  {
+    "event": "init",
+    "done": false,
+    "pending": "none",
+    "scored": false
+  },
+  {
+    "event": "reset",
+    "done": false,
+    "pending": "none",
+    "scored": false
+  },
+  {
+    "event": "reset",
+    "done": false,
+    "pending": "none",
+    "scored": false
+  },
+  {
+    "event": "finish",
+    "done": false,
+    "pending": "current",
+    "scored": false
+  },
+  {
+    "event": "fail",
+    "done": false,
+    "pending": "current",
+    "scored": false
+  },
+  {
+    "event": "fail",
+    "done": false,
+    "pending": "current",
+    "scored": false
+  },
+  {
+    "event": "reset",
+    "done": false,
+    "pending": "stale",
+    "scored": false
+  },
+  {
+    "event": "reset",
+    "done": false,
+    "pending": "stale",
+    "scored": false
+  },
+  {
+    "event": "fail",
+    "done": false,
+    "pending": "stale",
+    "scored": false
+  },
+  {
+    "event": "save",
+    "done": false,
+    "pending": "none",
+    "scored": true
+  },
+  {
+    "event": "finish",
+    "done": false,
+    "pending": "current",
+    "scored": true
+  },
+  {
+    "event": "reset",
+    "done": false,
+    "pending": "stale",
+    "scored": true
+  },
+  {
+    "event": "save",
+    "done": false,
+    "pending": "none",
+    "scored": true
+  },
+  {
+    "event": "reset",
+    "done": false,
+    "pending": "none",
+    "scored": true
+  },
+  {
+    "event": "finish",
+    "done": false,
+    "pending": "current",
+    "scored": true
+  },
+  {
+    "event": "save",
+    "done": true,
+    "pending": "none",
+    "scored": true
+  },
+  {
+    "event": "reset",
+    "done": false,
+    "pending": "none",
+    "scored": true
+  }
+]

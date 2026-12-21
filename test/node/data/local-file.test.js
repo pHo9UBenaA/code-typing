@@ -28,6 +28,7 @@ it('fuzzes the byte boundary: accepted input round-trips after normalization', a
       ) {
         await expect(readSource(blob)).rejects.toThrow();
       } else await expect(readSource(blob)).resolves.toBe(text);
-    })
+    }),
+    { numRuns: process.env.EXTENDED_TESTS === '1' ? 2000 : 100 }
   );
 });

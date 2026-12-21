@@ -55,6 +55,31 @@ it('counts non-BMP characters once and skips only original indentation', () => {
   expect(splitSource(' '.repeat(1001)).every((x) => !x.target)).toBe(true);
 });
 
+// Even parity covers every triple of four binary options. The six balanced rows
+// alone cover every pair, including both values of either split limit.
+const combinations = ['0011', '0101', '0110', '1001', '1010', '1100'];
+if (process.env.EXTENDED_TESTS === '1') combinations.push('0000', '1111');
+
+it.each(combinations)(
+  'preserves typing targets across splits (indent, blanks, lines, points: %s)',
+  (bits) => {
+    const [typeIndent, allLines, shortLines, shortPoints] = [...bits].map((bit) => bit === '1');
+    const text = '  🐈 x\n \t\n\tend';
+    const options = { typeIndent, enterLines: allLines ? 'all' : 'code' };
+    const parts = splitSource(text, {
+      ...options,
+      maxLines: shortLines ? 1 : 20,
+      maxPoints: shortPoints ? 2 : 100,
+    });
+    const target = parts.map((part) => part.target).join('');
+    expect(target).toBe(splitSource(text, options)[0].target);
+    expect(target).toBe(
+      `${typeIndent ? '  ' : ''}🐈 x\n${allLines ? '\n' : ''}${typeIndent ? '\t' : ''}end`
+    );
+    expect(parts).toHaveLength(shortPoints ? 7 : shortLines ? 3 : 1);
+  }
+);
+
 it('partitions arbitrary source without losing display or target characters', () => {
   const chunk = fc.constantFrom('  ', '\t', '\n', '🐈', 'x', 'z'.repeat(999));
   fc.assert(
