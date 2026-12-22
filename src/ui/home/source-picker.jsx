@@ -69,12 +69,12 @@ export function SourcePicker({ picker, t }) {
   const busyLabel = (kind) => (picker.loading && picker.busy === kind ? t('Loading…') : undefined);
   return (
     <section id="create" aria-labelledby="source-title">
-      <SectionHeading id="source-title" caption={t('02 / ADD A LESSON')} focusTarget>
+      <SectionHeading id="source-title" caption={t('02 / SOURCES')} focusTarget>
         {t('Add a lesson')}
       </SectionHeading>
       <p>{t('The file name and code are saved in this browser so you can practice again.')}</p>
-      <div class="local-source">
-        <strong>{t('Local file')}</strong>
+      <fieldset>
+        <legend>{t('Local file')}</legend>
         <p id="file-hint">{t('Choose a UTF-8 source file (up to 1 MiB).')}</p>
         <label class="file-picker">
           <span>{t('Choose file')}</span>
@@ -86,7 +86,7 @@ export function SourcePicker({ picker, t }) {
             onChange={picker.choose}
           />
         </label>
-      </div>
+      </fieldset>
       <fieldset
         id="github-controls"
         disabled={!!picker.busy}

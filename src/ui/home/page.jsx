@@ -25,7 +25,7 @@ function History({ records, sources, page, notice, onClear }) {
   });
   return (
     <section aria-labelledby="history-title">
-      <SectionHeading id="history-title" caption={t('03 / THIS BROWSER')}>
+      <SectionHeading id="history-title" caption={t('03 / ACTIVITY')}>
         {t('Practice history')}
       </SectionHeading>
       <p id="totals" role="status">
@@ -55,7 +55,7 @@ function History({ records, sources, page, notice, onClear }) {
             </li>
           ))}
       </ol>
-      <button id="clear" disabled={!records.length} onClick={onClear}>
+      <button id="clear" hidden={!records.length} onClick={onClear}>
         {t('Clear local history')}
       </button>
     </section>
@@ -84,7 +84,7 @@ export function mountHome(document, search) {
     render(
       <>
         <section aria-labelledby="title">
-          <small>{t('01 / LOCAL PRACTICE')}</small>
+          <small>{t('01 / LIBRARY')}</small>
           <div class="library-heading">
             <h1 id="title">{t('Lessons')}</h1>
             <a class="add-shortcut" href="#source-title">

@@ -1,5 +1,44 @@
 import { expect, test } from '@playwright/test';
 
+test('the example uses the available row and empty history has no delete action', async ({
+  page,
+}) => {
+  await page.goto('/?hl=ja');
+  const library = await page.locator('#library').boundingBox();
+  const example = await page.locator('.lesson-card').boundingBox();
+  expect(example.width).toBeCloseTo(library.width, 0);
+  await expect(page.locator('#clear')).toBeHidden();
+});
+
+for (const language of ['ja', 'en']) {
+  test(`source methods share an edge and lesson progress stays readable in ${language}`, async ({
+    page,
+  }) => {
+    await page.goto(`/?hl=${language}`);
+    await page.locator('#source').setInputFiles({
+      name: 'a-long-file-name-that-wraps-across-several-lines-in-the-library.js',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('x'),
+    });
+    const cards = page.locator('.lesson-card');
+    await expect(cards).toHaveCount(2);
+    for (const width of [1024, 760, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const methods = page.locator('#create legend');
+      await expect(methods).toHaveCount(2);
+      const edge = (await page.locator('#source-title').boundingBox()).x;
+      for (const method of await methods.all()) expect((await method.boundingBox()).x).toBe(edge);
+      const titles = page.locator('.lesson-card a strong');
+      if (width === 1024) {
+        expect((await titles.first().boundingBox()).y).toBe((await titles.last().boundingBox()).y);
+      }
+      for (const progress of await cards.locator('small').all()) {
+        expect(await progress.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+    }
+  });
+}
+
 test('slow GitHub failures keep the button size and return keyboard focus', async ({ page }) => {
   const pending = Promise.withResolvers();
   await page.route('https://api.github.com/**', async (route) => {
@@ -92,6 +131,20 @@ test('opens details below their trigger and flips above it when there is no room
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(trigger).toBeFocused();
+});
+
+test('the brand stays readable above the controls on narrow screens with enlarged text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto('/?hl=en');
+  await page.locator('html').evaluate((root) => {
+    root.style.fontSize = '200%';
+  });
+  const brand = await page.locator('#home-link strong').boundingBox();
+  const controls = await page.locator('.header-controls').boundingBox();
+  expect(brand.y + brand.height).toBeLessThanOrEqual(controls.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
 test('keeps the settings and theme controls on one row at 200% text size', async ({ page }) => {

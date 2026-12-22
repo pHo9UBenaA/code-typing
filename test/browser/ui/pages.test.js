@@ -280,6 +280,6 @@ it('does not discard saved results on cancellation or failed deletion', async ()
   await vi.waitFor(() => expect(el('totals').textContent).toBe('Could not clear local history.'));
   vi.stubGlobal('indexedDB', db);
   el('clear').click();
-  await vi.waitFor(() => expect(el('clear').disabled).toBe(true));
+  await vi.waitFor(() => expect(el('clear').hidden).toBe(true));
   expect(await loadHistory()).toEqual([]);
 });

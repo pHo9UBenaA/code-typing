@@ -1,5 +1,7 @@
 :root {
   color-scheme: light dark;
+  --control-size: 2.75rem;
+  --rule: 0.0625rem solid var(--border);
   --bg: light-dark(#f2e5bc, #282828);
   --surface: light-dark(#fbf1c7, #32302f);
   --ink: light-dark(#3c3836, #ebdbb2);
@@ -35,7 +37,6 @@ main {
   width: var(--page-width);
   margin: auto;
 }
-header,
 .bar {
   display: flex;
   align-items: center;
@@ -44,13 +45,18 @@ header,
   flex-wrap: wrap;
 }
 header {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  align-items: center;
+  gap: 0.5rem;
   padding-block: 0.5rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--rule);
 }
 #home-link {
-  display: inline-flex;
+  display: grid;
   align-items: center;
-  min-block-size: 44px;
+  justify-self: start;
+  min-block-size: var(--control-size);
   line-height: 1.25;
   color: var(--ink);
   text-decoration: none;
@@ -71,10 +77,13 @@ small {
 main {
   padding: clamp(0.75rem, 2vw, 1.25rem) 0 2rem;
 }
+.home {
+  container-type: inline-size;
+}
 .home > section + section {
-  margin-top: 1.25rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
+  margin-block-start: 1.5rem;
+  padding-block-start: 1.5rem;
+  border-block-start: var(--rule);
 }
 h1 {
   font-size: clamp(1.75rem, 4vw, 2.4rem);
@@ -94,22 +103,23 @@ input[type='number'],
   color: var(--ink);
   background: var(--surface);
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
+  border: var(--rule);
   border-radius: 0.35rem;
   font: inherit;
   cursor: pointer;
 }
 .header-controls {
   anchor-name: --header-actions;
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  justify-self: end;
   gap: 0.25rem;
-  margin-inline-start: auto;
 }
 .icon-button {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  inline-size: var(--control-size);
+  block-size: var(--control-size);
   padding: 0;
   border: 0;
   background: transparent;
@@ -118,8 +128,8 @@ input[type='number'],
   color: var(--accent);
 }
 .header-controls svg {
-  width: 20px;
-  height: 20px;
+  inline-size: 1.25em;
+  block-size: 1.25em;
 }
 .file-picker {
   display: inline-block;
@@ -142,22 +152,21 @@ a {
   position: relative;
 }
 .code-surface:focus-within {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
   border-radius: 0.4rem;
 }
 button:disabled {
   opacity: 0.55;
   cursor: default;
 }
+.code-surface:focus-within,
 .file-picker:focus-within,
 :focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
+  outline: 0.1875rem solid var(--accent);
+  outline-offset: 0.125rem;
 }
 pre {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--rule);
   border-radius: 0.4rem;
   padding: 1rem;
   margin: 0.65rem 0;
@@ -196,7 +205,7 @@ pre {
   content: '↵';
 }
 .cursor {
-  border-bottom: 3px solid var(--accent);
+  border-bottom: 0.1875rem solid var(--accent);
   background: light-dark(#e1f4df, #304939);
 }
 small {
@@ -217,12 +226,23 @@ p {
   margin: 0;
 }
 .library-heading {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: 0.5rem;
-  min-height: 2.75rem;
+  min-block-size: var(--control-size);
+}
+@container (inline-size < 17rem) {
+  .library-heading {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .lesson-card a {
+    grid-column: 1 / -1;
+  }
+  .lesson-card .info {
+    grid-column: -2;
+  }
 }
 .library-heading h1 {
   margin: 0;
@@ -254,11 +274,15 @@ p {
 .home p {
   margin: 0;
 }
-.local-source {
-  display: grid;
-  justify-items: start;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
+#create fieldset {
+  margin-block-start: 1rem;
+}
+#create legend {
+  padding: 0;
+  margin-block-end: 0.25rem;
+}
+#create fieldset > p {
+  margin-block-end: 0.5rem;
 }
 #clear {
   margin-top: 0.5rem;
@@ -273,36 +297,31 @@ p {
   display: grid;
   margin: 0.75rem 0 0;
   padding: 0;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: 0.5rem;
-}
-#create > :not(.section-heading) {
-  max-inline-size: 42rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 0.75rem;
 }
 .lesson-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr) var(--control-size);
   align-items: center;
-  min-height: 5.5rem;
   line-height: 1.35;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--accent);
+  border: var(--rule);
+  border-inline-start: 0.1875rem solid var(--accent);
   border-radius: 0.4rem;
 }
 .lesson-card a {
   min-width: 0;
   height: 100%;
   display: grid;
-  align-content: center;
-  padding: 0.5rem 0.75rem;
+  align-content: start;
+  gap: 0.125rem;
+  padding: 0.75rem;
   color: var(--ink);
   text-decoration: none;
 }
-.lesson-card a > :not(strong) {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.lesson-card small {
+  letter-spacing: normal;
 }
 .lesson-card a span {
   font-size: 0.85rem;
@@ -320,7 +339,7 @@ p {
   overflow-wrap: anywhere;
   background: var(--surface);
   color: var(--ink);
-  border: 1px solid var(--border);
+  border: var(--rule);
   border-radius: 0.4rem;
   box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 20%);
 }
@@ -341,7 +360,7 @@ p {
   display: block;
   padding-bottom: 0.5rem;
   margin-bottom: 0.5rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--rule);
 }
 .lesson-details p {
   margin: 0;
@@ -354,9 +373,6 @@ p {
 .settings-panel fieldset {
   display: grid;
   gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 .settings-panel legend {
   padding: 0;
@@ -371,15 +387,15 @@ p {
 }
 .segment-settings {
   margin-top: 1rem;
-  border-top: 1px solid var(--border);
+  border-top: var(--rule);
   padding-top: 1rem;
 }
 .segment-settings label {
-  justify-content: space-between;
+  grid-template-columns: minmax(0, 1fr) min(45%, 5em);
 }
 .segment-settings input {
-  width: 5em;
-  max-width: 45%;
+  min-inline-size: 0;
+  inline-size: 100%;
   padding: 0.25rem 0.5rem;
   cursor: text;
 }
@@ -388,7 +404,7 @@ p {
   margin-top: 0.25rem;
 }
 .settings-panel label {
-  display: flex;
+  display: grid;
   align-items: center;
   gap: 0.5rem;
 }
@@ -396,13 +412,13 @@ p {
   margin: 0;
 }
 .settings-panel label:has(input:is([type='checkbox'], [type='radio'])) {
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   cursor: pointer;
 }
 .settings-panel input:is([type='checkbox'], [type='radio']) {
   inline-size: 1em;
   block-size: 1em;
-  flex: none;
   font: inherit;
   margin-block-start: calc((1lh - 1em) / 2);
 }
@@ -417,7 +433,8 @@ p {
   display: none;
 }
 .lesson-heading {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   min-width: 0;
 }
@@ -425,15 +442,16 @@ p {
   text-decoration: underline;
 }
 
-fieldset,
 #outcome {
   padding: clamp(0.75rem, 2vw, 1rem);
-  border: 1px solid var(--border);
+  border: var(--rule);
   border-radius: 0.65rem;
   background: var(--surface);
 }
 fieldset {
-  margin: 1rem 0 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   min-inline-size: 0;
 }
 legend {
@@ -444,7 +462,9 @@ legend {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.25rem 0.5rem;
-  margin-top: 0.75rem;
+}
+#github-directory {
+  margin-block-start: 0.75rem;
 }
 #github-controls[aria-busy='true'] button[aria-label] {
   position: relative;
@@ -517,7 +537,7 @@ input[type='url'] {
 select {
   max-width: 100%;
 }
-@media (max-width: 36rem) {
+@container (inline-size < 34rem) {
   #github-form,
   #github-directory {
     grid-template-columns: minmax(0, 1fr);
@@ -525,11 +545,10 @@ select {
   #github-controls button {
     justify-self: start;
   }
+}
+@media (max-width: 36rem) {
   .settings-panel {
     position-anchor: --header-actions;
-  }
-  header {
-    gap: 0.4rem;
   }
 }
 #options-notice {
