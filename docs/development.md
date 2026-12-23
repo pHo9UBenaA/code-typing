@@ -27,7 +27,7 @@ pnpm test
 
 `pnpm run ci` does not modify files. Use `pnpm check` to apply formatting and lint fixes, or `pnpm format` and `pnpm lint` to run either tool separately.
 
-Place Vitest tests in `test/node/` or `test/browser/` according to the runtime they need. `pnpm test` requires 85% V8 coverage per JavaScript or TypeScript file in `src/` and `scripts/` for lines, statements, branches, and functions. Shell scripts have behavior tests but are not part of these percentages. Use `pnpm run test:vitest` to run the same suite without coverage.
+Place Vitest tests in `test/node/` or `test/browser/` according to the runtime they need. `pnpm test` requires 90% V8 coverage per JavaScript or TypeScript file in `src/` and `scripts/` for lines, statements, branches, and functions. Shell scripts have behavior tests but are not part of these percentages. Use `pnpm run test:vitest` to run the same suite without coverage.
 
 To audit locked dependencies for known vulnerabilities, run:
 
@@ -41,7 +41,7 @@ The command runs `pnpm audit` and an OSV audit. The OSV check sends locked packa
 
 Put page-specific Preact components in `src/ui/home/` or `src/ui/practice/`, and shared controls in `src/ui/shared/`. In the practice surface, the native input adapter owns the textarea value and character highlighting; do not also render those from JSX. When upgrading `oxlint-plugin-react-doctor`, enable any new Preact-specific rules in `.oxlintrc.json`.
 
-Put file, storage, and network access in `src/data/`; these modules must not depend on the UI. Keep typing and scoring rules in `src/practice/`, independent of both. Tests follow the same boundaries under `test/`.
+Put file, storage, and network access in `src/data/`; these modules must not depend on the UI. Keep typing and scoring rules in `src/practice/`, independent of both. Tests follow the same boundaries under `test/`. See [Practice state and storage](practice-state.md) for ownership, transaction boundaries and the failure cases to exercise.
 
 ## Syntax grammars
 

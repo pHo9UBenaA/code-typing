@@ -1,27 +1,51 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { newLesson, editLesson } from '../../practice/lesson.js';
-import { bindPracticeField, showSegment } from './field.js';
+import { newLesson, editLesson, typedText } from '../../practice/lesson.js';
+import { bindPracticeField } from './field.js';
+import { showSegment } from './highlight.js';
 
 export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
   const code = useRef(null),
     entry = useRef(null),
-    insert = useRef(null);
+    insert = useRef(null),
+    hint = useRef(null);
   useLayoutEffect(() => {
-    if (!segment) return;
+    if (!segment || finished) return;
     const field = entry.current;
     let lesson = newLesson(segment.target);
-    const highlight = showSegment(code.current, segment);
-    function commit(edit) {
-      if (lesson.complete) return;
+    const highlight = showSegment(code.current, segment, lesson);
+    let frame;
+    function describeCursor() {
+      const next = lesson.target[lesson.length];
+      if (next === undefined) return t('Use Backspace to correct the text from the end.');
+      if (next === '\t') return t('Insert literal tab');
+      if (next === ' ') return t('Type a space.');
+      if (next === '\n') return t('Press Enter.');
+      return t('Type the highlighted character.');
+    }
+    hint.current.textContent = describeCursor();
+    function commit(edit, restore = false) {
       const now = performance.now();
       const previous = lesson;
       lesson = editLesson(previous, edit, now);
-      const accepted = lesson.typed.join('');
-      if (field.value !== accepted) field.value = accepted;
-      field.setSelectionRange(accepted.length, accepted.length);
+      if (restore) field.value = typedText(lesson);
+      else if (lesson !== previous) {
+        const start = Math.min(lesson.utf16Length, previous.utf16Length);
+        field.setRangeText(edit ?? '', start, previous.utf16Length, 'end');
+      }
+      field.setSelectionRange(lesson.utf16Length, lesson.utf16Length);
       if (lesson === previous) return;
-      highlight(lesson.typed, previous.typed.length);
-      if (lesson.complete) onComplete(lesson, now);
+      const cursor = highlight(previous, lesson, edit);
+      if (lesson.complete) {
+        const { inputs, mistakes, corrections, started } = lesson;
+        onComplete({ inputs, mistakes, corrections, started }, now);
+        return;
+      }
+      const message = describeCursor();
+      if (hint.current.textContent !== message) hint.current.textContent = message;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() =>
+        cursor.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      );
     }
     const unbind = bindPracticeField(field, commit, (text) => {
       const cursor = code.current.querySelector('.cursor');
@@ -29,8 +53,13 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
       else if (cursor) delete cursor.dataset.preedit;
     });
     insert.current = commit;
-    return unbind;
-  }, [segment, onComplete]);
+    return () => {
+      cancelAnimationFrame(frame);
+      unbind();
+      insert.current = null;
+      field.value = '';
+    };
+  }, [segment, finished, onComplete, t]);
   return (
     <article id="practice" hidden={!segment}>
       <div class="code-surface">
@@ -48,13 +77,13 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
         />
       </div>
       <div id="practice-actions" hidden={finished}>
-        <p id="hint">{t('Type the highlighted character.')}</p>
+        <p id="hint" ref={hint} role="status" />
         <button
           id="tab"
           hidden={!segment?.target.includes('\t')}
           onClick={() => {
             insert.current('\t');
-            entry.current.focus();
+            if (!entry.current.hidden) entry.current.focus();
           }}
         >
           {t('Insert literal tab')}

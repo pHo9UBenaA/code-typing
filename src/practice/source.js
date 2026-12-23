@@ -21,55 +21,85 @@ export function decodeSource(bytes) {
   return normalized;
 }
 
-export function splitSource(
+export const sourceLines = (text) => text.matchAll(/[^\n]*\n|[^\n]+$/g);
+
+// Boundaries use code points; offsets into the original string use UTF-16 units.
+function* chunks(line, maxPoints) {
+  let start = 0;
+  let end = 0;
+  let points = 0;
+  for (const char of line) {
+    if (points === maxPoints) {
+      yield { start, end, points, isolated: true };
+      start = end;
+      points = 0;
+    }
+    points++;
+    end += char.length;
+  }
+  yield { start, end, points, isolated: start !== 0 };
+}
+
+function* sourceParts(
   text,
-  {
-    typeIndent = false,
-    enterLines = 'code',
-    maxLines = defaultLimits.maxLines,
-    maxPoints = defaultLimits.maxPoints,
-  } = {}
+  { maxLines = defaultLimits.maxLines, maxPoints = defaultLimits.maxPoints }
 ) {
   if (!validLimits({ maxLines, maxPoints })) throw new RangeError('Invalid segment limits.');
-  const segments = [];
-  let lines = [];
+  let lines = 0;
   let points = 0;
-  let lineNumber = 0;
-  function flush() {
-    if (!lines.length) return;
-    segments.push({ lines, target: lines.map((line) => line.body).join('') });
-    lines = [];
-    points = 0;
-  }
-  for (const [line] of text.matchAll(/[^\n]*\n|[^\n]+$/g)) {
-    lineNumber++;
-    const chars = [...line];
-    const indentation = line.match(/^[ \t]*/)[0].length;
-    const blank = indentation === line.length || line[indentation] === '\n';
-    const skippedPrefixLength = blank
-      ? enterLines === 'all'
-        ? indentation
-        : line.length
-      : typeIndent
-        ? 0
-        : indentation;
-    for (let start = 0; start < chars.length; start += maxPoints) {
-      const chunk = chars.slice(start, start + maxPoints);
-      if (lines.length === maxLines || points + chunk.length > maxPoints) flush();
-      const targetStart = Math.max(0, skippedPrefixLength - start);
-      lines.push({
-        number: lineNumber,
-        prefix: chunk.slice(0, targetStart).join(''),
-        body: chunk.slice(targetStart).join(''),
-      });
-      points += chunk.length;
+  let number = 0;
+  for (const match of sourceLines(text)) {
+    number++;
+    const line = match[0];
+    const indent = line.match(/^[ \t]*/)[0].length;
+    const blank = indent === line.length || line[indent] === '\n';
+    for (const part of chunks(line, maxPoints)) {
+      if (part.isolated || lines === maxLines || points + part.points > maxPoints) {
+        lines = 0;
+        points = 0;
+      }
+      yield {
+        first: lines === 0,
+        number,
+        start: match.index + part.start,
+        end: match.index + part.end,
+        indentEnd: match.index + indent,
+        blank,
+      };
+      if (!part.isolated) {
+        lines++;
+        points += part.points;
+      }
     }
   }
-  flush();
-  return segments;
+}
+
+export function segmentCount(text, limits = {}) {
+  let count = 0;
+  let counted = false;
+  for (const part of sourceParts(text, limits)) {
+    if (part.first) counted = false;
+    if (!counted && (!part.blank || part.end > part.indentEnd)) {
+      count++;
+      counted = true;
+    }
+  }
+  return count;
+}
+
+function bodyStart(part, { typeIndent, enterLines }) {
+  if (part.blank && enterLines !== 'all') return part.end;
+  if (!part.blank && typeIndent) return part.start;
+  return Math.min(part.end, Math.max(part.start, part.indentEnd));
+}
+
+export function* sourceLayout(text, options) {
+  for (const part of sourceParts(text, options)) {
+    yield { ...part, bodyStart: bodyStart(part, options) };
+  }
 }
 
 export async function checkpointKey(text) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return `v2:${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+  return `v3:${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }

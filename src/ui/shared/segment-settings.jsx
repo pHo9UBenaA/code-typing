@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks';
-import { defaultLimits, validLimits } from '../../practice/source.js';
-import { segmentCount } from '../../data/library.js';
+import { defaultLimits, validLimits, segmentCount } from '../../practice/source.js';
+import { ConfirmationRequired } from '../../data/library.js';
 
-const storageKey = 'code-typing:import-limits';
+export const importLimitsKey = 'code-typing:import-limits';
 export function importLimits(view) {
   try {
-    const saved = JSON.parse(view.localStorage.getItem(storageKey));
+    const saved = JSON.parse(view.localStorage.getItem(importLimitsKey));
     if (validLimits(saved)) return saved;
   } catch {
     // Practice remains available when browser storage is unavailable.
@@ -13,11 +13,12 @@ export function importLimits(view) {
   return defaultLimits;
 }
 export function saveImportLimits(view, limits) {
-  view.localStorage.setItem(storageKey, JSON.stringify(limits));
+  view.localStorage.setItem(importLimitsKey, JSON.stringify(limits));
 }
 
-export function SegmentSettings({ source, limits, onSave, onReset, hasProgress, t }) {
-  const [draft, setDraft] = useState(limits);
+export function SegmentSettings({ source, limits, onSave, onReset, hasProgress, hasInput, t }) {
+  const [edits, setEdits] = useState(null);
+  const draft = edits ?? limits;
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const valid = validLimits(draft);
@@ -25,15 +26,29 @@ export function SegmentSettings({ source, limits, onSave, onReset, hasProgress, 
   function submit(event) {
     event.preventDefault();
     if (!changed || !valid) return;
-    void save(() => onSave(draft), hasProgress?.());
+    void save((confirmed) => onSave(draft, confirmed), hasProgress?.());
   }
   async function save(action, confirmReset) {
     if (saving) return;
-    if (confirmReset && !confirm(t('Reset progress for this lesson? Previous scores are kept.')))
-      return;
+    const partial = hasInput?.();
+    const ask = () =>
+      confirm(
+        partial
+          ? t('Discard the current attempt and reset progress? Previous scores are kept.')
+          : t('Reset progress for this lesson? Previous scores are kept.')
+      );
+    const confirmed = Boolean(confirmReset || partial);
+    if (confirmed && !ask()) return;
     setSaving(true);
     try {
-      await action();
+      try {
+        await action(confirmed);
+      } catch (error) {
+        if (!(error instanceof ConfirmationRequired)) throw error;
+        if (!ask()) return;
+        await action(true);
+      }
+      setEdits(null);
       setNotice(t('Saved in this browser.'));
     } catch {
       setNotice(t('Could not save practice settings in this browser.'));
@@ -61,7 +76,7 @@ export function SegmentSettings({ source, limits, onSave, onReset, hasProgress, 
               value={Number.isFinite(draft[key]) ? draft[key] : ''}
               onInput={(e) => {
                 setNotice('');
-                setDraft({ ...draft, [key]: e.currentTarget.valueAsNumber });
+                setEdits({ ...draft, [key]: e.currentTarget.valueAsNumber });
               }}
             />
           </label>

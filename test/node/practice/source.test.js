@@ -1,11 +1,7 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import {
-  splitSource,
-  checkpointKey,
-  validLimits,
-  defaultLimits,
-} from '../../../src/practice/source.js';
+import { splitSource } from '../../segments.js';
+import { checkpointKey, validLimits, defaultLimits } from '../../../src/practice/source.js';
 
 it('requires two positive safe integer limits', () => {
   expect(validLimits(null)).toBe(false);
@@ -36,7 +32,7 @@ it('requires one Enter between code lines but none for intervening blank lines, 
   const [first, second] = splitSource(text);
   expect(first.target).toBe('a\n'.repeat(20));
   expect(second.target).toBe('b');
-  expect(second.lines.map((line) => line.prefix + line.body).join('')).toBe('\n  \t\n  b');
+  expect(second.display).toBe('\n  \t\n  b');
   expect(splitSource('\n \t\n').every((segment) => !segment.target)).toBe(true);
 });
 
@@ -44,14 +40,14 @@ it('fills the character limit without emitting an empty line or segment', () => 
   expect(splitSource('')).toEqual([]);
   const text = 'a\n' + 'z'.repeat(998);
   expect(splitSource(text).map((segment) => segment.target)).toEqual([text]);
-  expect(splitSource('x'.repeat(1000))[0].lines).toHaveLength(1);
+  expect(splitSource('x'.repeat(1000))[0].lastLine).toBe(1);
 });
 
 it('counts non-BMP characters once and skips only original indentation', () => {
   const [first, second] = splitSource(' '.repeat(999) + '🐈 x\n');
   expect(first.target).toBe('🐈');
   expect(second.target).toBe(' x\n');
-  expect(second.lines[0].number).toBe(1);
+  expect(second.firstLine).toBe(1);
   expect(splitSource(' '.repeat(1001)).every((x) => !x.target)).toBe(true);
 });
 
@@ -90,15 +86,13 @@ it('partitions arbitrary source without losing display or target characters', ()
       (chunks, maxLines, maxPoints) => {
         const text = chunks.join('');
         const parts = splitSource(text, { maxLines, maxPoints });
-        expect(parts.flatMap((p) => p.lines.map((l) => l.prefix + l.body)).join('')).toBe(text);
+        expect(parts.map((p) => p.display).join('')).toBe(text);
         expect(parts.map((p) => p.target).join('')).toBe(
           text.replace(/^[ \t]*\n/gm, '').replace(/^[ \t]+/gm, '')
         );
         for (const part of parts) {
-          expect(part.lines.length).toBeLessThanOrEqual(maxLines);
-          expect([...part.lines.map((l) => l.prefix + l.body).join('')].length).toBeLessThanOrEqual(
-            maxPoints
-          );
+          expect(part.lastLine - part.firstLine + 1).toBeLessThanOrEqual(maxLines);
+          expect([...part.display].length).toBeLessThanOrEqual(maxPoints);
         }
       }
     )
@@ -107,6 +101,6 @@ it('partitions arbitrary source without losing display or target characters', ()
 
 it('uses a versioned content key independent of the filename', async () => {
   expect(await checkpointKey('abc')).toBe(
-    'v2:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    'v3:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
   );
 });

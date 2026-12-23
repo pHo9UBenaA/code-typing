@@ -55,6 +55,26 @@ it.each(['javascript', 'typescript', 'python'])(
     expect(worker.terminate).toHaveBeenCalledOnce();
   }
 );
+it('terminates a silent worker so a later practice can retry', async () => {
+  const terminate = vi.fn();
+  vi.stubGlobal(
+    'Worker',
+    class {
+      terminate = terminate;
+      postMessage() {}
+    }
+  );
+  vi.useFakeTimers();
+  try {
+    const result = expect(loadRanges('x', 'javascript')).rejects.toThrow('timed out');
+    vi.advanceTimersByTime(30_000);
+    await result;
+    expect(terminate).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it.each(['parse', 'worker'])('releases the worker on %s failure', async (failure) => {
   let worker;
   vi.stubGlobal(

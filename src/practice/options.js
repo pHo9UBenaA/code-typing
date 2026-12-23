@@ -1,4 +1,4 @@
-import { splitSource } from './source.js';
+import { sourceLayout, sourceLines } from './source.js';
 
 export function lessonLanguage(name) {
   const extension = name.toLowerCase().match(/\.([^.]+)$/)?.[1];
@@ -11,7 +11,8 @@ export function lessonLanguage(name) {
 function markSkippedText(text, ranges) {
   const skipped = new Uint8Array(text.length);
   for (const [from, to] of ranges) skipped.fill(1, from, to);
-  for (const match of text.matchAll(/[^\n]*\n|[^\n]+$/g)) {
+  if (!ranges.length) return skipped;
+  for (const match of sourceLines(text)) {
     const start = match.index;
     const end = start + match[0].length;
     const line = skipped.subarray(start, end);
@@ -36,31 +37,49 @@ function markSkippedText(text, ranges) {
   return skipped;
 }
 
-export function projectSegments(text, ranges, options = {}) {
+function openSegment(text, skipped, { start, end }) {
+  const runs = [];
+  let offset = start;
+  while (offset < end) {
+    const from = offset++;
+    while (offset < end && skipped[offset] === skipped[from]) offset++;
+    runs.push({ text: text.slice(from, offset), skipped: Boolean(skipped[from]) });
+  }
+  const target = runs
+    .filter((run) => !run.skipped)
+    .map((run) => run.text)
+    .join('');
+  return { runs, target };
+}
+
+// Keep offsets rather than a second copy of every line, display run and target.
+export function planSegments(text, syntaxRanges, options = {}) {
   const { enterLines = 'code' } = options;
-  const segments = splitSource(text, options);
-  if (!ranges.length && enterLines !== 'none') return segments;
-  const skipped = markSkippedText(text, ranges);
+  const skipped = markSkippedText(text, syntaxRanges);
   if (enterLines !== 'code') {
     for (const newline of text.matchAll(/\n/g))
       skipped[newline.index] = Number(enterLines === 'none');
   }
-  let offset = 0;
-  return segments.map((segment) => {
-    const lines = segment.lines.map((line) => {
-      offset += line.prefix.length;
-      const end = offset + line.body.length;
-      const runs = [];
-      while (offset < end) {
-        const start = offset++;
-        while (offset < end && skipped[offset] === skipped[start]) offset++;
-        runs.push({ text: text.slice(start, offset), skipped: Boolean(skipped[start]) });
-      }
-      return { ...line, runs };
-    });
-    const target = lines
-      .flatMap((line) => line.runs.filter((run) => !run.skipped).map((run) => run.text))
-      .join('');
-    return { lines, target };
-  });
+  const ranges = [];
+  for (const part of sourceLayout(text, options)) {
+    skipped.fill(1, part.start, part.bodyStart);
+    if (part.first) {
+      ranges.push({
+        sourceIndex: ranges.length,
+        start: part.start,
+        end: part.end,
+        firstLine: part.number,
+        lastLine: part.number,
+      });
+    } else {
+      const range = ranges.at(-1);
+      range.end = part.end;
+      range.lastLine = part.number;
+    }
+  }
+  return {
+    ranges,
+    segments: ranges.filter(({ start, end }) => skipped.subarray(start, end).includes(0)),
+    open: (range) => openSegment(text, skipped, range),
+  };
 }

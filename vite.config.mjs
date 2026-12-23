@@ -62,7 +62,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['{src,scripts}/**/*.{js,jsx,mjs,ts,tsx,mts}'],
-      thresholds: { perFile: true, statements: 85, branches: 85, functions: 85, lines: 85 },
+      thresholds: { perFile: true, statements: 90, branches: 90, functions: 90, lines: 90 },
     },
   },
 });

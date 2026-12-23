@@ -1,4 +1,3 @@
-import { completedSegments } from '../../practice/progress.js';
 import { example } from '../../data/library.js';
 import { IconButton } from './icon-button.jsx';
 
@@ -16,7 +15,7 @@ function sourceLabels(source, t) {
     .split('/')
     .map(decodeURIComponent);
   const directory = parts.slice(0, -1).join('/');
-  const parent = directory.length > 20 ? `…${directory.slice(-19)}` : directory;
+  const parent = directory.length > 20 ? `…${[...directory].slice(-19).join('')}` : directory;
   return {
     title: source.name,
     origin: `${revision.slice(0, 7)} · ${parent ? `${parent} · ` : ''}${owner}/${repo}`,
@@ -43,17 +42,19 @@ export function LessonDetails({ source, t, onDelete, onToggle }) {
   );
 }
 
-export function LessonCard({ source, records, page, onDelete }) {
+export function LessonCard({ source, completed, page, onDelete }) {
   const { t, pageHref } = page;
   const { title, origin } = sourceLabels(source, t);
-  const completed = completedSegments(records ?? [], source.id, source.revision).size;
   return (
     <li class="lesson-card">
       <a data-page-link="" href={pageHref('./lesson.html', `#${source.id}`)}>
         <strong>{title}</strong>
         <span>{origin}</span>
-        <small style={{ visibility: records ? '' : 'hidden' }}>
-          {t('Whole lesson: {completed} / {total} complete', { completed, total: source.total })}
+        <small style={{ visibility: completed === undefined ? 'hidden' : '' }}>
+          {t('Whole lesson: {completed} / {total} complete', {
+            completed: completed ?? 0,
+            total: source.total,
+          })}
         </small>
       </a>
       <LessonDetails {...{ source, t, onDelete }} />

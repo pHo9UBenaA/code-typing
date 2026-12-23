@@ -7,14 +7,17 @@ const grammars = { javascript, typescript, python };
 
 export async function loadRanges(text, language) {
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  let timeout;
   try {
     return await new Promise((resolve, reject) => {
+      timeout = setTimeout(() => reject(new Error('Syntax analysis timed out')), 30_000);
       worker.onerror = reject;
       worker.onmessage = ({ data }) =>
         data ? resolve(data) : reject(new Error('Analysis unavailable'));
       worker.postMessage({ text, language, coreURL, grammarURL: grammars[language] });
     });
   } finally {
+    clearTimeout(timeout);
     worker.terminate();
   }
 }

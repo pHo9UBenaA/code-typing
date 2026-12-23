@@ -20,7 +20,7 @@ test('saving new boundaries restarts only progress, even when reverting to a pre
   await page
     .locator('#source')
     .setInputFiles({ name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from('abcd') });
-  const lesson = page.getByRole('link', { name: /sample\.txt/ });
+  const lesson = page.locator('#library').getByRole('link', { name: /sample\.txt/ });
   await expect(lesson).toContainText('0 / 2');
   await lesson.click();
   const entry = page.getByRole('textbox', { name: 'Type the highlighted code' });

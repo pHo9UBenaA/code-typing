@@ -1,5 +1,4 @@
-import { projectSegments } from '../../practice/options.js';
-
+import { planSegments } from '../../practice/options.js';
 import { modeKey, modeOptions } from '../../practice/mode.js';
 
 export function applicableMode(preference, language) {
@@ -11,15 +10,13 @@ export function applicableMode(preference, language) {
   });
 }
 
-export function lessonOptions(text, language, limits) {
-  const full = projectSegments(text, [], limits);
+export function lessonOptions(text, language) {
   let analysis;
 
   return {
-    full,
-    async project(mode) {
+    async project(mode, limits) {
       const options = { ...modeOptions(mode), ...limits };
-      if (!options.comments && !options.terminators) return projectSegments(text, [], options);
+      if (!options.comments && !options.terminators) return planSegments(text, [], options);
       analysis ??= import('../../syntax/load.js')
         .then(({ loadRanges }) => loadRanges(text, language))
         .catch((error) => {
@@ -33,7 +30,7 @@ export function lessonOptions(text, language, limits) {
           : options.comments
             ? comments
             : terminators;
-      return projectSegments(text, skipped, options);
+      return planSegments(text, skipped, options);
     },
   };
 }

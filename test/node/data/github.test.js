@@ -70,6 +70,12 @@ it('pins the default tip and navigates trees without fetching unselected source'
     text: 'hello\n',
     permalink: fileUrl,
   });
+  expect(request.mock.calls.map(([url]) => url.split('/demo/')[1])).toEqual([
+    'commits?per_page=1',
+    `git/trees/${root}`,
+    `git/trees/${sub}`,
+    `contents/src/a%20b.js?ref=${commit}`,
+  ]);
 });
 
 it.each(['link', 'submodule', 'missing'])(
@@ -121,6 +127,14 @@ it('makes no requests for arbitrary non-GitHub URLs or mutable file refs', async
   for (const url of [
     'https://github.com/../demo',
     'https://github.com/octo/.',
+    'https://github.com/owner!/demo',
+    'https://github.com/owner/demo!',
+    'https://github.com/owner@work/demo',
+    `http://github.com/octo/demo/blob/${commit}/src/x.js`,
+    `https://github.com/octo/demo/blob/${commit}/file.js?raw=1`,
+    `${fileUrl}#L`,
+    `${fileUrl}#L7-L`,
+    `${fileUrl}#L1-L2-other`,
     `${repo}/tree/${commit}/%`,
     `${repo}/tree/${commit}/%2E%2E`,
     `${repo}/blob/feature/ui/a.js`,
@@ -128,9 +142,18 @@ it('makes no requests for arbitrary non-GitHub URLs or mutable file refs', async
     `${repo}/blob/${commit}/a%2Fb`,
     'not a URL',
   ])
-    await expect(open(url)).rejects.toThrow();
+    await expect(open(url)).rejects.toThrow('Enter a public GitHub');
   expect(request).not.toHaveBeenCalled();
 });
+it('accepts a pasted source link with line references, preserving the canonical pinned path', async () => {
+  const { open } = fixture();
+  const file = await open(`  ${fileUrl}#L12-L345  `);
+  expect(file.permalink).toBe(fileUrl);
+  expect(isPinnedGitHubFile('https://github.com/.dot/name./blob/' + commit + '/x.js')).toBe(true);
+  expect(isPinnedGitHubFile(`https://github.com/a-b/2_ab/blob/${commit}/file.js`)).toBe(true);
+  expect(isPinnedGitHubFile(`https://github.com/octo/demo/blob/${commit}/`)).toBe(false);
+});
+
 it('recognizes canonical pinned history links across generated filenames', () => {
   fc.assert(
     fc.property(
@@ -161,6 +184,7 @@ it('lists zero-byte files but omits malformed entries without discarding valid s
     { path: 'one/two' },
     { sha: 'missing' },
     { type: 'commit' },
+    { type: 'commit', mode: '040000' },
     { type: 'tree' },
     { size: -1 },
     { size: 0.5 },
@@ -214,10 +238,41 @@ it('distinguishes secondary rate limits from access denied', async () => {
   const request = vi
     .fn()
     .mockResolvedValueOnce(new Response('Forbidden', { status: 403 }))
-    .mockResolvedValueOnce(new Response('secondary rate limit', { status: 403 }));
+    .mockResolvedValueOnce(new Response('Secondary Rate Limit', { status: 403 }));
   const open = createGitHubImporter(request, () => 1000);
   await expect(open(repo)).rejects.toThrow('unavailable');
   await expect(open(repo)).rejects.toMatchObject({ retryAt: 61000 });
+});
+
+it.each([
+  ['1', '120'],
+  ['0', 'unknown'],
+])('uses numeric retry seconds without a valid exhausted quota (%s)', async (remaining, reset) => {
+  const open = createGitHubImporter(
+    async () =>
+      new Response(null, {
+        status: 429,
+        headers: {
+          'retry-after': '45',
+          'x-ratelimit-remaining': remaining,
+          'x-ratelimit-reset': reset,
+        },
+      }),
+    () => 1000
+  );
+  await expect(open(repo)).rejects.toMatchObject({ retryAt: 46000 });
+});
+
+it('honors a date-form Retry-After header without shortening it to one minute', async () => {
+  const response = new Response(null, {
+    status: 429,
+    headers: { 'retry-after': new Date(180000).toUTCString() },
+  });
+  const open = createGitHubImporter(
+    async () => response,
+    () => 1000
+  );
+  await expect(open(repo)).rejects.toMatchObject({ retryAt: 180000 });
 });
 
 it('stops requests until the rate-limit retry time', async () => {

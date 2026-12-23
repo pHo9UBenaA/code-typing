@@ -6,7 +6,7 @@ import { readSource } from '../../data/local-file.js';
 export function createPicker({ document, page, register, redraw }) {
   const { language, t } = page;
   const openGitHub = createGitHubImporter();
-  const picker = { busy: null, loading: false, entries: [], notice: '' };
+  const picker = { busy: null, loading: false, entries: [], notice: '', location: '', parent: '' };
   async function select(kind, load) {
     if (picker.busy) return;
     const focus = document.activeElement;
@@ -14,12 +14,10 @@ export function createPicker({ document, page, register, redraw }) {
     picker.busy = kind;
     picker.notice = '';
     redraw();
-    const timer =
-      kind !== 'file' &&
-      setTimeout(() => {
-        picker.loading = true;
-        redraw();
-      }, 700);
+    const timer = setTimeout(() => {
+      picker.loading = true;
+      redraw();
+    }, 700);
     try {
       await load();
     } catch (error) {
@@ -34,7 +32,10 @@ export function createPicker({ document, page, register, redraw }) {
       picker.busy = null;
       picker.loading = false;
       redraw();
-      if (controls.contains(focus) && document.activeElement === document.body) {
+      if (
+        (controls.contains(focus) || focus?.id === 'source') &&
+        document.activeElement === document.body
+      ) {
         const target = focus.closest('[hidden]') ? document.getElementById('github-open') : focus;
         target.focus({ preventScroll: true });
       }
@@ -54,11 +55,19 @@ export function createPicker({ document, page, register, redraw }) {
       return select(kind, async () => {
         const source = await openGitHub(url);
         if (source.type === 'file') return register(source);
+        const [, owner, repo, , revision, ...path] = new URL(source.permalink).pathname.split('/');
+        picker.location = `${[owner, repo, ...path.map(decodeURIComponent)].join('/')} · ${revision.slice(0, 7)}`;
+        picker.parent = path.length
+          ? source.permalink.slice(0, source.permalink.lastIndexOf('/'))
+          : '';
         picker.entries = source.entries;
         if (!picker.entries.length) picker.notice = t('No selectable entries in this directory.');
       });
     },
     resetDirectory() {
+      if (!picker.location) return;
+      picker.location = '';
+      picker.parent = '';
       picker.entries = [];
       redraw();
     },
@@ -77,7 +86,7 @@ export function SourcePicker({ picker, t }) {
         <legend>{t('Local file')}</legend>
         <p id="file-hint">{t('Choose a UTF-8 source file (up to 1 MiB).')}</p>
         <label class="file-picker">
-          <span>{t('Choose file')}</span>
+          <span>{busyLabel('file') ?? t('Choose file')}</span>
           <input
             id="source"
             type="file"
@@ -115,6 +124,17 @@ export function SourcePicker({ picker, t }) {
             {t('Open GitHub URL')}
           </button>
         </form>
+        <p id="github-location" hidden={!picker.location}>
+          {picker.location}
+        </p>
+        <button
+          id="github-parent"
+          hidden={!picker.parent}
+          aria-label={busyLabel('parent')}
+          onClick={() => picker.browse('parent', picker.parent)}
+        >
+          {t('Parent directory')}
+        </button>
         <div id="github-directory" hidden={!picker.entries.length}>
           <label for="github-entries">{t('Files and directories')}</label>
           <select id="github-entries">

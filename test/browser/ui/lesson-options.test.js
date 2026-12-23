@@ -98,7 +98,7 @@ it('loads syntax on demand and reuses ranges across both independent options', a
   });
   loadPage('index.html');
   await mountHome(document, '');
-  expect(el('totals').textContent).toContain('Full text: Lessons: 1 · Inputs: 8');
+  expect(el('totals').textContent).toContain('Default mode: Lessons: 1 · Inputs: 8');
   expect(el('totals').textContent).toContain(
     'Skip comments and statement semicolons: Lessons: 1 · Inputs: 1'
   );
@@ -187,7 +187,7 @@ it('prepares the new mode on stop but does not steal focus from settings during 
 it.each([
   ['comments', ['skip-comments'], 'x;', 'Skip comments'],
   ['terminators', ['skip-terminators'], '// note\nx', 'Skip statement semicolons'],
-  [undefined, ['skip-comments', 'skip-comments'], '// note\nx;', 'Full text'],
+  [undefined, ['skip-comments', 'skip-comments'], '// note\nx;', 'Default mode'],
 ])('saves precisely the selected mode: %s', async (mode, switches, target, label) => {
   const text = '// note\nx;';
   const source = await mount('lesson.js', text);

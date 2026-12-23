@@ -4,7 +4,7 @@ async function addFile(page, name, text) {
   await page
     .locator('#source')
     .setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
-  const file = page.getByRole('link', { name: new RegExp(name) });
+  const file = page.locator('#library').getByRole('link', { name: new RegExp(name) });
   await expect(file).toBeVisible();
   return file;
 }

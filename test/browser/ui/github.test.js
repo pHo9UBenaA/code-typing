@@ -48,6 +48,7 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   expect(document.activeElement).toBe(el('github-select'));
   expect(el('github-url').value).toBe(repo);
   expect(el('github-directory').hidden).toBe(false);
+  expect(el('notice').textContent).toBe('教材を保存しました：demo.html');
   const card = el('library').lastElementChild;
   expect(card.querySelector('.lesson-details').textContent).toContain(commit);
   const hash = card.querySelector('a').hash;
@@ -63,7 +64,9 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   loadPage('index.html');
   await mountHome(document, '?hl=ja');
   const reopen = el('history').querySelector('a');
-  expect(reopen.textContent).toBe(pinned);
+  expect(reopen.textContent).toContain('demo.html');
+  expect(reopen.pathname).toBe('/lesson.html');
+  expect(el('history').querySelector('a:last-child').href).toBe(pinned);
   const records = await loadHistory();
   expect(records[0].permalink).toBe(pinned);
   expect(JSON.stringify(records)).not.toContain(text);
@@ -85,18 +88,10 @@ it('keeps the selected entry available for retry after a slow failure', async ()
       Response.json({
         sha: tree,
         truncated: false,
-        tree: [{ type: 'tree', mode: '040000', path: 'src', sha: tree }],
-      })
-    )
-    .mockReturnValueOnce(pending.promise)
-    .mockResolvedValueOnce(Response.json({ sha: commit, tree: { sha: tree } }))
-    .mockResolvedValueOnce(
-      Response.json({
-        sha: tree,
-        truncated: false,
         tree: [{ type: 'tree', mode: '040000', path: 'src', sha: '3'.repeat(40) }],
       })
     )
+    .mockReturnValueOnce(pending.promise)
     .mockResolvedValueOnce(Response.json({ sha: '3'.repeat(40), truncated: false, tree: [] }));
   await mount(request);
   await open(`${repo}/tree/${commit}`);
@@ -131,8 +126,17 @@ it('keeps the selected entry available for retry after a slow failure', async ()
   await vi.waitFor(() => expect(el('github-controls').disabled).toBe(false));
   expect(document.activeElement).toBe(el('github-open'));
   expect(el('notice').textContent).toBe('このフォルダーには選択できる項目がありません。');
+  expect(el('github-location').textContent).toContain('octo/demo/src');
+  expect(el('github-parent').hidden).toBe(false);
   expect(el('github-directory').hidden).toBe(true);
   expect(el('github-url').value).toBe(`${repo}/tree/${commit}`);
+  request
+    .mockResolvedValueOnce(Response.json({ sha: commit, tree: { sha: tree } }))
+    .mockResolvedValueOnce(Response.json({ sha: tree, truncated: false, tree: [] }));
+  el('github-parent').click();
+  await vi.waitFor(() => expect(el('github-controls').disabled).toBe(false));
+  expect(el('github-parent').hidden).toBe(true);
+  expect(el('github-location').textContent).not.toContain('/src');
 });
 it('editing the origin hides obsolete choices and a pending request does not reclaim focus', async () => {
   const pending = Promise.withResolvers();

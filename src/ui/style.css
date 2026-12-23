@@ -70,7 +70,7 @@ pre,
 textarea {
   font-family: ui-monospace, monospace;
 }
-header > span,
+#home-link strong span,
 small {
   color: var(--accent);
 }
@@ -173,8 +173,6 @@ pre {
   font-size: 1.05rem;
   line-height: 1.65;
   tab-size: 4;
-}
-pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--muted);
@@ -443,6 +441,8 @@ p {
 }
 
 #outcome {
+  margin-block-start: 1rem;
+  scroll-margin-block-start: 1rem;
   padding: clamp(0.75rem, 2vw, 1rem);
   border: var(--rule);
   border-radius: 0.65rem;
@@ -462,6 +462,10 @@ legend {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.25rem 0.5rem;
+}
+#github-location {
+  margin-block-start: 0.75rem;
+  overflow-wrap: anywhere;
 }
 #github-directory {
   margin-block-start: 0.75rem;
@@ -516,10 +520,6 @@ input[type='url'] {
 }
 #segment-setup label {
   min-width: 0;
-}
-#outcome {
-  margin-top: 1rem;
-  scroll-margin-block-start: 1rem;
 }
 .speed {
   color: var(--accent);

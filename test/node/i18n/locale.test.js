@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import { languageFromQuery, translator } from '../../../src/i18n/locale.js';
 import japanese from '../../../src/i18n/ja.json';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 
 it.each([
   ['', 'en'],
@@ -25,11 +25,17 @@ it('never treats an arbitrary query value as a module or locale name', () => {
   );
 });
 
-it('translates every static label and preserves each interpolation field', () => {
-  const html = ['index.html', 'lesson.html'].map((file) => readFileSync(file, 'utf8')).join('\n');
-  for (const [, label] of html.matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) {
-    expect(japanese[label], label).toBeTruthy();
-  }
+it('covers literal UI labels and source errors and preserves each interpolation field', () => {
+  const modules = globSync('src/**/*.{js,jsx}')
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
+  const labels = [...modules.matchAll(/\b(?:t|new SourceError)\(\s*'([^']+)'/g)].map(
+    (match) => match[1]
+  );
+  expect(labels).toContain('Add a lesson');
+  expect(labels).toContain('This file is empty.');
+  for (const label of labels) expect(japanese[label], label).toBeTruthy();
+  for (const label of Object.keys(japanese)) expect(modules.includes(label), label).toBe(true);
   const fields = (text) => text.match(/\{\w+\}/g)?.toSorted() ?? [];
   for (const [english, translation] of Object.entries(japanese)) {
     expect(fields(translation)).toEqual(fields(english));

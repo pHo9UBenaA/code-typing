@@ -94,6 +94,9 @@ it('names a local source and excludes other files and repeated attempts from car
   expect(card.querySelector('a span').textContent).toBe(`Local file · ${id.slice(3, 10)}`);
   expect(card.querySelector('[popover] p').textContent).toBe('Local file: index.js');
   expect(card.querySelector('a small').textContent).toBe('Whole lesson: 2 / 3 complete');
+  expect(el('history').querySelector('a').textContent).toContain('index.js');
+  expect(el('history').querySelector('a').hash).toBe(`#${id}`);
+  expect(el('totals').textContent).toMatch(/^Lessons: 4/);
 });
 
 it('links to a real lesson document and keeps input on the code surface', async () => {
@@ -192,7 +195,12 @@ it('starts a home sample without a file picker or a network request', async () =
 
 it('can start a new lesson if a history bookmark no longer exists', async () => {
   loadPage('lesson.html');
-  await mountPractice(document, '', '#missing');
+  window.history.replaceState(null, '', '/lesson.html#missing');
+  try {
+    await import('../../../src/lesson-page.js');
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
   expect(el('notice').textContent).toContain('no longer saved');
   expect(el('workspace').hidden).toBe(true);
 });
@@ -232,11 +240,12 @@ it('removes only the selected snapshot and keeps its history and pinned referenc
   const db = indexedDB;
   vi.stubGlobal('indexedDB', undefined);
   remove.click();
-  await vi.waitFor(() => expect(el('notice').textContent).toContain('Could not remove'));
+  await vi.waitFor(() => expect(el('removal-notice').textContent).toContain('Could not remove'));
   vi.stubGlobal('indexedDB', db);
   remove.click();
   await vi.waitFor(() => expect(el('library').children).toHaveLength(1));
   expect(await listSources()).toHaveLength(0);
+  expect(document.activeElement).toBe(document.querySelector('.add-shortcut'));
   expect(el('history').querySelector('a').href).toBe(permalink);
 });
 

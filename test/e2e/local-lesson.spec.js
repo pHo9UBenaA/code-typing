@@ -22,5 +22,8 @@ test('a local lesson can be completed and its history survives reloading', async
   await page.reload();
   await expect(page.locator('#history li')).toHaveCount(1);
   await expect(page.locator('#history')).toContainText('Inputs: 2');
-  await expect(page.getByRole('link', { name: /sample\.txt/ })).toContainText('1 / 1');
+  const card = page.locator('#library').getByRole('link', { name: /sample\.txt/ });
+  await expect(card).toContainText('1 / 1');
+  const replay = page.getByRole('link', { name: 'Practice again: sample.txt' });
+  await expect(replay).toHaveAttribute('href', await card.getAttribute('href'));
 });

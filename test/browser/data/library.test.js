@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { expect, it, vi } from 'vitest';
-import { loadHistory, transact } from '../../../src/data/indexeddb-history.js';
+import { transact } from '../../../src/data/indexeddb-history.js';
 import { defaultLimits } from '../../../src/practice/source.js';
 import {
   registerSource,
@@ -10,23 +10,6 @@ import {
   forgetSource,
   getSource,
 } from '../../../src/data/library.js';
-
-it('starts with an empty library and history after a pre-release upgrade', async () => {
-  const request = indexedDB.open('code-typing', 3);
-  request.onupgradeneeded = () => {
-    request.result.createObjectStore('lessons', { keyPath: 'id' }).put({ id: 'legacy' });
-    request.result.createObjectStore('sources', { keyPath: 'id' }).put({ id: 'old' });
-    request.result.createObjectStore('sourceBodies');
-  };
-  await new Promise((resolve) => {
-    request.onsuccess = () => {
-      request.result.close();
-      resolve();
-    };
-  });
-  expect(await listSources()).toEqual([]);
-  expect(await loadHistory()).toEqual([]);
-});
 
 const readBody = (id) => transact('readonly', (store) => store.get(id), 'sourceBodies');
 
@@ -50,7 +33,7 @@ it('lists only metadata and keeps the gzip body separate until deletion', async 
   expect(decompress).not.toHaveBeenCalled();
   decompress.mockRestore();
   expect((await getSource(source.id)).text).toBe(original);
-  await forgetSource(source.id);
+  await forgetSource(await getSource(source.id));
   expect(await readBody(source.id)).toBeUndefined();
 });
 
@@ -82,20 +65,20 @@ it('keeps both records if deleting the body fails', async () => {
     if (this.name === 'sourceBodies') throw new Error('Body delete failed');
     return remove.call(this, id);
   });
-  await expect(forgetSource(saved.id)).rejects.toThrow('Body delete failed');
+  await expect(forgetSource(saved)).rejects.toThrow('Body delete failed');
   expect(await getSource(saved.id)).toEqual(saved);
 });
 
 it('starts fresh with current defaults after removing and reimporting the same lesson', async () => {
   const input = { name: 'hello.txt', text: 'hello' };
   const original = await registerSource(input);
-  await forgetSource(original.id);
+  await forgetSource(original);
   const limits = { maxLines: 1, maxPoints: 2 };
   const imported = await registerSource(input, { limits });
   expect(imported.id).toBe(original.id);
   expect(imported.limits).toEqual(limits);
   expect(imported.revision).not.toBe(original.revision);
-  await forgetSource(imported.id);
+  await forgetSource(imported);
   expect((await registerSource(input)).revision).not.toBe(original.revision);
 });
 
@@ -126,9 +109,8 @@ it('reuses a local snapshot only for the same name and text, independently of Gi
       { ...source, permalink: `https://github.com/example/demo/blob/${'f'.repeat(40)}/index.js` },
     ].map(async (input) => (await registerSource(input)).id)
   );
-  // Distinct but renamed keys would orphan existing v2 lessons on reimport.
-  expect(id).toBe('v2:7b1747d2dfb6cfd68264aea84b1c5f99de89b8852d6f610e40a6a529a0fee8c2');
-  expect(ids.at(-1)).toBe('v2:3b12d664a48144581be12312c6d173a6c68b1edeb5fc75f50ba8062fbe312e85');
+  expect(id).toBe('v3:7b1747d2dfb6cfd68264aea84b1c5f99de89b8852d6f610e40a6a529a0fee8c2');
+  expect(ids.at(-1)).toBe('v3:878f74acd1b9d3c07a5ab93a37d7112759a9956c09525d517a443db28f532128');
   expect(new Set([id, ...ids]).size).toBe(4);
   expect(await listSources()).toHaveLength(4);
 });
@@ -146,7 +128,7 @@ it('counts indentation-only chunks and blank lines but not unreachable trailing 
 it('does not overwrite a new split when resetting progress from a stale tab', async () => {
   const original = await registerSource({ name: 'same.txt', text: 'a\nb' });
   const resized = await resizeSource(original, { ...defaultLimits, maxLines: 1 });
-  await expect(resetProgress(original)).rejects.toThrow('aborted');
+  await expect(resetProgress(original)).rejects.toThrow('changed in another tab');
   expect(await getSource(original.id)).toEqual(resized);
 });
 
@@ -178,8 +160,10 @@ it.each(['maxLines', 'maxPoints'])(
 
 it('does not recreate metadata when another tab removed the source before resize', async () => {
   const source = await registerSource({ name: 'gone.txt', text: 'x' });
-  await forgetSource(source.id);
-  await expect(resizeSource(source, { ...defaultLimits, maxLines: 1 })).rejects.toThrow('aborted');
+  await forgetSource(source);
+  await expect(resizeSource(source, { ...defaultLimits, maxLines: 1 })).rejects.toThrow(
+    'changed in another tab'
+  );
   expect(await listSources()).toEqual([]);
 });
 
@@ -191,9 +175,6 @@ it('rejects imports and resizes when the snapshot cannot be written', async () =
     throw new Error('Write failed');
   });
   await expect(registerSource({ ...input, name: 'new.txt' })).rejects.toThrow('Write failed');
-  vi.spyOn(IDBObjectStore.prototype, 'openCursor').mockImplementation(() => {
-    throw new Error('Write failed');
-  });
   await expect(resizeSource(saved, { ...defaultLimits, maxLines: 1 })).rejects.toThrow(
     'Write failed'
   );
@@ -212,7 +193,7 @@ it('stores snapshots before practice and isolates files and revisions with ident
   await add('b', 'src/index.js');
   expect(await listSources()).toHaveLength(3);
   expect(await getSource(first.id)).toMatchObject({ text: 'x', total: 1 });
-  await forgetSource(first.id);
+  await forgetSource(first);
   expect(await getSource(first.id)).toBeUndefined();
   expect(await listSources()).toHaveLength(2);
 });

@@ -4,12 +4,14 @@ import { lessonLanguage } from '../../practice/options.js';
 import { applicableMode, lessonOptions } from './options.js';
 import { completedSegments, fileProgress, wordsPerMinute } from '../../practice/progress.js';
 import { example, getSource, resetProgress, resizeSource } from '../../data/library.js';
-import { loadHistory, saveResult } from '../../data/indexeddb-history.js';
+import { practiceSnapshot } from '../../data/indexeddb-history.js';
+import { resultQueue } from './result-queue.js';
 import { LessonDetails } from '../shared/lesson-cards.jsx';
 import { describe, mountPage } from '../shared/page.jsx';
 import { PracticeSurface } from './surface.jsx';
+import { SegmentPicker } from './segment-picker.jsx';
 
-function Outcome({ t, result, visible, status, last, onNext, onFinish, onSave }) {
+function Outcome({ t, result, visible, status, last, onNext, onFinish }) {
   const messages = {
     saving: 'Saving…',
     saved: 'Saved in this browser.',
@@ -27,9 +29,6 @@ function Outcome({ t, result, visible, status, last, onNext, onFinish, onSave })
         {status && t(messages[status])}
       </p>
       <div class="result-actions">
-        <button id="retry" hidden={status !== 'failed'} onClick={onSave}>
-          {t('Retry save')}
-        </button>
         <button id="next" hidden={last} onClick={onNext}>
           {t('Next segment')}
         </button>
@@ -44,29 +43,51 @@ function Outcome({ t, result, visible, status, last, onNext, onFinish, onSave })
 export async function mountPractice(document, search, hash = '') {
   const { t, settings } = mountPage(document, search, 'Code Typing · Lesson');
   const el = (id) => document.getElementById(id);
-  let source, options, language, mode, result, status;
-  let records = [],
+  let source, options, mode, result, generation;
+  let openSegment, activeTarget;
+  let language;
+  let historyRequest = 0;
+  let queueState = { pending: [], saving: false };
+  const queue = resultQueue(
+    (state) => {
+      queueState = state;
+      redraw();
+    },
+    async (committed) => {
+      if (!committed) discardAttempts();
+      await refreshHistory();
+    }
+  );
+  let records,
     segments = [];
   let index = 0,
     session = 0,
     request = 0;
-  let phase = 'setup';
+  let phase = 'loading';
   let notice = '',
     optionsNotice = '',
     storageNotice = '';
   const preferredMode = () => applicableMode(settings.readMode(), language);
-  const progress = () => fileProgress(records, source?.id, segments, source?.revision);
+  const progress = () => fileProgress(records ?? [], source?.id, segments, source?.revision);
   function segmentLabel(segment, i) {
     return t('{part}/{total} · lines {first}–{last}', {
       part: i + 1,
       total: segments.length,
-      first: segment.lines[0].number,
-      last: segment.lines.at(-1).number,
+      first: segment.firstLine,
+      last: segment.lastLine,
     });
   }
   function redraw() {
     const { completed, firstUnfinished } = progress();
     const active = phase !== 'setup' && segments[index];
+    const { pending, saving } = queueState;
+    const status = !result
+      ? null
+      : !pending.includes(result)
+        ? 'saved'
+        : saving
+          ? 'saving'
+          : 'failed';
     render(
       <>
         <p id="notice" role="status">
@@ -80,7 +101,7 @@ export async function mountPractice(document, search, hash = '') {
                 {source && <LessonDetails {...{ source, t }} onToggle={restoreInputFocus} />}
               </span>
             </div>
-            <span id="progress" hidden={!segments.length}>
+            <span id="progress" hidden={!records || !segments.length}>
               {segments.length < source?.total
                 ? t('With these settings: {completed} / {total} complete', {
                     completed,
@@ -97,23 +118,16 @@ export async function mountPractice(document, search, hash = '') {
             <p id="options-notice" role="status">
               {optionsNotice}
             </p>
-            <label>
-              <span>{t('Segment')}</span>
-              <select
-                id="segment"
-                disabled={!segments.length}
-                onChange={(e) => {
-                  index = e.currentTarget.selectedIndex;
-                  stop();
+            {!active && (
+              <SegmentPicker
+                {...{ segments, index, t }}
+                label={segmentLabel}
+                onSelect={(visibleIndex) => {
+                  index = visibleIndex;
+                  redraw();
                 }}
-              >
-                {segments.map((segment, i) => (
-                  <option key={segment.sourceIndex} selected={i === index}>
-                    {segmentLabel(segment, i)}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            )}
             <button id="start" disabled={!segments.length} onClick={() => start(index)}>
               {t('Start segment')}
             </button>
@@ -130,7 +144,7 @@ export async function mountPractice(document, search, hash = '') {
           </p>
           <PracticeSurface
             key={session}
-            segment={active || undefined}
+            segment={activeTarget}
             finished={phase === 'complete'}
             t={t}
             onComplete={complete}
@@ -142,8 +156,21 @@ export async function mountPractice(document, search, hash = '') {
             last={index + 1 === segments.length}
             onNext={next}
             onFinish={finish}
-            onSave={persist}
           />
+          <div id="pending-scores" hidden={!pending.length || saving}>
+            <p role="status">
+              {t('Unsaved results: {count}. Leaving this page will discard them.', {
+                count: pending.length,
+              })}
+            </p>
+            <button
+              id="retry"
+              hidden={!pending.length || saving}
+              onClick={() => queue.retry(generation ?? 0)}
+            >
+              {t('Retry save')}
+            </button>
+          </div>
         </section>
       </>,
       document.querySelector('main')
@@ -158,31 +185,19 @@ export async function mountPractice(document, search, hash = '') {
     )
       el('entry').focus({ preventScroll: true });
   }
-  function configure(all) {
-    segments = all
-      .map((segment, sourceIndex) => ({ ...segment, sourceIndex }))
-      .filter((segment) => segment.target);
-    index = Math.max(0, progress().firstUnfinished);
-  }
   async function prepare() {
     const current = ++request;
     mode = preferredMode();
-    optionsNotice = '';
-    if (!mode) {
-      configure(options.full);
-      if (!segments.length)
-        optionsNotice = t('Nothing to type with these options. Change the options to continue.');
-      redraw();
-      return;
-    }
-    configure([]);
+    segments = [];
     const { comments, terminators } = modeOptions(mode);
-    if (comments || terminators) optionsNotice = t('Analyzing syntax…');
+    optionsNotice = comments || terminators ? t('Analyzing syntax…') : '';
     redraw();
     try {
-      const projected = await options.project(mode);
-      if (current !== request) return;
-      configure(projected);
+      const plan = await options.project(mode, source.limits);
+      if (current !== request) return false;
+      segments = plan.segments;
+      openSegment = plan.open;
+      index = Math.max(0, progress().firstUnfinished);
       optionsNotice = segments.length
         ? ''
         : t('Nothing to type with these options. Change the options to continue.');
@@ -193,16 +208,43 @@ export async function mountPractice(document, search, hash = '') {
       );
     }
     redraw();
+    return segments.length > 0;
+  }
+  function discardAttempts() {
+    result = null;
+    activeTarget = undefined;
+    phase = 'setup';
+    session++;
+    queue.discard();
   }
   async function refreshHistory() {
+    const current = ++historyRequest;
     try {
-      records = await loadHistory();
+      const snapshot = await practiceSnapshot(source.id);
+      if (current !== historyRequest) return;
+      const cleared = (generation ?? 0) !== snapshot.generation && !!options && phase !== 'loading';
+      generation = snapshot.generation;
+      records = snapshot.records;
       storageNotice = '';
+      if (cleared) {
+        storageNotice = t('History was cleared. Start a new attempt.');
+        discardAttempts();
+      }
+      if (source.revision !== snapshot.source?.revision) {
+        notice = t('This lesson changed in another tab. Reload to continue.');
+        options = undefined;
+        segments = [];
+        request++;
+        stop();
+      }
     } catch {
+      if (current !== historyRequest) return;
+      records = undefined;
       storageNotice = t('Local history unavailable. You can still practice.');
     }
   }
   function stop() {
+    activeTarget = undefined;
     session++;
     phase = 'setup';
     redraw();
@@ -211,8 +253,8 @@ export async function mountPractice(document, search, hash = '') {
     if (!segments[i]) return;
     session++;
     index = i;
+    activeTarget = openSegment(segments[i]);
     phase = 'typing';
-    status = null;
     result = null;
     redraw();
     if (focusInput) el('entry').focus();
@@ -229,11 +271,7 @@ export async function mountPractice(document, search, hash = '') {
     }
     const { sourceIndex } = segments[index];
     stop();
-    const pending = prepare();
-    const current = request;
-    await pending;
-    if (current === request && phase === 'setup')
-      start(segments.findIndex((segment) => segment.sourceIndex > sourceIndex));
+    if (await prepare()) start(segments.findIndex((segment) => segment.sourceIndex > sourceIndex));
   }
   function complete({ inputs, mistakes, corrections, started }, now) {
     phase = 'complete';
@@ -250,7 +288,7 @@ export async function mountPractice(document, search, hash = '') {
       mistakes,
       corrections,
     };
-    void persist();
+    void queue.complete(result, generation ?? 0);
     const outcome = el('outcome');
     outcome.focus({ preventScroll: true });
     outcome.scrollIntoView({
@@ -260,20 +298,6 @@ export async function mountPractice(document, search, hash = '') {
       block: 'start',
     });
   }
-  async function persist() {
-    const pending = result;
-    status = 'saving';
-    redraw();
-    try {
-      await saveResult(pending);
-      await refreshHistory();
-      if (result === pending) status = 'saved';
-    } catch {
-      if (result !== pending) return;
-      status = 'failed';
-    }
-    redraw();
-  }
   async function applySource(update) {
     source = await update;
     stop();
@@ -281,13 +305,14 @@ export async function mountPractice(document, search, hash = '') {
     return prepare();
   }
   function configureSource() {
-    options = lessonOptions(source.text, language, source.limits);
+    options ??= lessonOptions(source.text, language);
     if (source !== example)
       settings.setSegmentEditor({
         source,
         limits: source.limits,
-        hasProgress: () => completedSegments(records, source.id, source.revision).size > 0,
-        onSave: (limits) => applySource(resizeSource(source, limits)),
+        hasProgress: () => completedSegments(records ?? [], source.id, source.revision).size > 0,
+        hasInput: () => phase === 'typing' && !!el('entry').value,
+        onSave: (limits, confirmed) => applySource(resizeSource(source, limits, confirmed)),
         onReset: () => applySource(resetProgress(source)),
       });
   }
@@ -303,14 +328,23 @@ export async function mountPractice(document, search, hash = '') {
     language = source === example ? 'javascript' : lessonLanguage(source.name);
     configureSource();
     await refreshHistory();
+    if (!options) return;
+    phase = 'setup';
     settings.onChange = () => {
-      if (phase === 'setup' && mode !== preferredMode()) void prepare();
+      if (options && phase === 'setup' && mode !== preferredMode()) void prepare();
     };
-    const pending = prepare();
-    const current = request;
-    await pending;
-    if (current === request && phase === 'setup')
-      start(index, document.activeElement === document.body);
+    if (await prepare()) start(index, document.activeElement === document.body);
+    async function refresh() {
+      await refreshHistory();
+      redraw();
+    }
+    return {
+      refresh,
+      restore(event) {
+        if (event.persisted) void refresh();
+      },
+      leave: discardAttempts,
+    };
   } catch {
     notice = t('Could not load saved lessons.');
     redraw();

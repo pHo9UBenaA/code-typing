@@ -28,22 +28,14 @@ const opened = (request) =>
     request.onblocked = () => reject(new Error('Unexpected open connection'));
   });
 
-it('releases a blocked upgrade after the other tab closes', async () => {
-  const legacy = indexedDB.open('code-typing', 1);
-  legacy.onupgradeneeded = () => legacy.result.createObjectStore('lessons', { keyPath: 'id' });
-  const otherTab = await opened(legacy);
-  try {
-    await expect(loadHistory()).rejects.toThrow('Close other practice tabs and retry.');
-  } finally {
-    otherTab.close();
-  }
+it('closes read connections so another tab can upgrade the database', async () => {
   expect(await loadHistory()).toEqual([]);
-  const upgraded = await opened(indexedDB.open('code-typing', 5));
+  const upgraded = await opened(indexedDB.open('code-typing-local', 2));
   upgraded.close();
 });
 
 it('propagates a database version error instead of reporting empty history', async () => {
-  const newer = await opened(indexedDB.open('code-typing', 5));
+  const newer = await opened(indexedDB.open('code-typing-local', 2));
   newer.close();
   await expect(loadHistory()).rejects.toMatchObject({ name: 'VersionError' });
 });

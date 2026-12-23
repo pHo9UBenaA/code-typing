@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { editLesson, newLesson } from '../../../src/practice/lesson.js';
+import { editLesson, newLesson, typedText } from '../../../src/practice/lesson.js';
 
 // The reference editor stores text, not an array of key events. Count inserted
 // characters from the final length and the number of successful deletions.
@@ -25,9 +25,11 @@ function command(edit) {
       }
       if (before !== model.text) model.started ??= now;
       actual.lesson = editLesson(actual.lesson, edit, now);
-      expect(actual.lesson).toEqual({
+      expect(typedText(actual.lesson)).toBe(model.text);
+      expect(actual.lesson).toMatchObject({
         target: [...model.target],
-        typed: [...model.text],
+        length: [...model.text].length,
+        utf16Length: model.text.length,
         inputs: [...model.text].length + 2 * model.removed,
         corrections: model.removed,
         mistakes: model.errors,

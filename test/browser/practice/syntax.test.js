@@ -5,7 +5,8 @@ import javascript from 'tree-sitter-javascript/tree-sitter-javascript.wasm?url';
 import typescript from 'tree-sitter-typescript/tree-sitter-typescript.wasm?url';
 import python from 'tree-sitter-python/tree-sitter-python.wasm?url';
 import { analyzeSource } from '../../../src/syntax/analyze.js';
-import { lessonLanguage, projectSegments } from '../../../src/practice/options.js';
+import { lessonLanguage } from '../../../src/practice/options.js';
+import { projectSegments } from '../../segments.js';
 
 const grammars = { javascript, typescript, python };
 const analyze = (text, language) => analyzeSource(text, core, grammars[language], language);
@@ -120,12 +121,7 @@ it('preserves display and input offsets for comments crossing segments and Unico
         const newlines =
           enterLines === 'all' ? '\n'.repeat(lines + 1) : enterLines === 'code' ? '\n' : '';
         expect(target(segments)).toBe(`${indent}a();${newlines}${indent}b();`);
-        expect(
-          segments
-            .flatMap((s) => s.lines)
-            .map((l) => l.prefix + l.body)
-            .join('')
-        ).toBe(text);
+        expect(segments.map((part) => part.display).join('')).toBe(text);
       }
     ),
     { numRuns: 10 }

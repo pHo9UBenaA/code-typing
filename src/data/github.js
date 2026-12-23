@@ -112,8 +112,23 @@ export class RateLimitError extends SourceError {
   }
 }
 
+function retryDeadline(headers, now) {
+  const retry = headers.get('retry-after');
+  const deadline = /^\d+$/.test(retry) ? now + Number(retry) * 1000 : Date.parse(retry);
+  const reset =
+    headers.get('x-ratelimit-remaining') === '0'
+      ? Number(headers.get('x-ratelimit-reset')) * 1000
+      : 0;
+  return Math.max(
+    Number.isFinite(deadline) ? deadline : now + 60_000,
+    Number.isFinite(reset) ? reset : 0
+  );
+}
+
 export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
   let retryAt = 0;
+  // Keep only the current verified directory. The origin URL still resolves a fresh tip.
+  let children = new Map();
   async function request(url, accept = 'application/vnd.github+json') {
     if (retryAt > now()) throw new RateLimitError(retryAt);
     const response = await fetchResource(url, {
@@ -122,22 +137,24 @@ export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
       redirect: 'error',
       referrerPolicy: 'no-referrer',
       headers: { Accept: accept },
+      signal: AbortSignal.timeout(30_000),
     });
     if (await isRateLimited(response)) {
-      const delay = Number(response.headers.get('retry-after')) || 60;
-      const reset =
-        response.headers.get('x-ratelimit-remaining') === '0'
-          ? Number(response.headers.get('x-ratelimit-reset')) * 1000
-          : 0;
-      retryAt = Math.max(now() + delay * 1000, reset);
+      retryAt = retryDeadline(response.headers, now());
       throw new RateLimitError(retryAt);
     }
     if (!response.ok) throw new SourceError('This public GitHub resource is unavailable.');
     return response;
   }
   const json = async (url) => (await request(url)).json();
-  return async function open(input) {
-    const link = parseLink(input);
+  async function listing(api, tree) {
+    const data = await json(`${api}/git/trees/${tree}`);
+    if (data.sha !== tree || data.truncated !== false || !Array.isArray(data.tree))
+      throw new SourceError(invalidTree);
+    return data.tree;
+  }
+
+  async function resolvePath(link) {
     // Without a ref, GitHub lists commits on the actual default branch (not necessarily main).
     const commit = link.sha
       ? await json(`${link.api}/git/commits/${link.sha}`)
@@ -146,41 +163,44 @@ export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
     let tree = link.sha ? commit?.tree?.sha : commit?.commit?.tree?.sha;
     if (!fullSha.test(sha) || !fullSha.test(tree) || (link.sha && sha !== link.sha))
       throw new SourceError('GitHub could not verify the requested commit.');
-    const encoded = link.path.map(encodeURIComponent).join('/');
-    const pinned = `${link.root}/${link.kind}/${sha}${encoded ? '/' + encoded : ''}`;
-    for (let depth = 0; depth <= link.path.length; depth++) {
-      const listing = await json(`${link.api}/git/trees/${tree}`);
-      if (listing.sha !== tree || listing.truncated !== false || !Array.isArray(listing.tree))
-        throw new SourceError(invalidTree);
-      if (depth === link.path.length) {
-        const entries = listing.tree.filter(entryKind).map((entry) => {
-          const kind = entryKind(entry);
-          const path = [...link.path, entry.path].map(encodeURIComponent).join('/');
-          return {
-            name: entry.path + (kind === 'tree' ? '/' : ''),
-            url: `${link.root}/${kind}/${sha}/${path}`,
-          };
-        });
-        return { type: 'directory', permalink: pinned, entries };
-      }
-      const entry = listing.tree.find((row) => row.path === link.path[depth]);
+    for (const [depth, name] of link.path.entries()) {
+      const rows = await listing(link.api, tree);
+      const entry = rows.find((row) => row.path === name);
       const wantFile = depth === link.path.length - 1 && link.kind === 'blob';
       if (!entry || entryKind(entry) !== (wantFile ? 'blob' : 'tree'))
         throw new SourceError(notRegular);
-      if (wantFile) {
-        if (entry.size > maxSourceBytes) throw new SourceError('Choose a file of 1 MiB or less.');
-        const raw = await request(
-          `${link.api}/contents/${encoded}?ref=${sha}`,
-          'application/vnd.github.raw+json'
-        );
-        return {
-          type: 'file',
-          name: entry.path,
-          text: await verifiedText(raw, entry),
-          permalink: pinned,
-        };
-      }
+      if (wantFile) return { sha, entry };
       tree = entry.sha;
     }
+    return { sha, tree };
+  }
+
+  return async function open(input) {
+    const link = parseLink(input);
+    const { sha, tree, entry } = children.get(input) ?? (await resolvePath(link));
+    const encoded = link.path.map(encodeURIComponent).join('/');
+    const permalink = `${link.root}/${link.kind}/${sha}${encoded ? '/' + encoded : ''}`;
+    if (entry) {
+      if (entry.size > maxSourceBytes) throw new SourceError('Choose a file of 1 MiB or less.');
+      const raw = await request(
+        `${link.api}/contents/${encoded}?ref=${sha}`,
+        'application/vnd.github.raw+json'
+      );
+      return { type: 'file', name: entry.path, text: await verifiedText(raw, entry), permalink };
+    }
+    const rows = await listing(link.api, tree);
+    const entries = [];
+    const verified = new Map();
+    const prefix = encoded ? `${encoded}/` : '';
+    for (const child of rows) {
+      const kind = entryKind(child);
+      if (!kind) continue;
+      const url = `${link.root}/${kind}/${sha}/${prefix}${encodeURIComponent(child.path)}`;
+      const directory = kind === 'tree';
+      entries.push({ name: child.path + (directory ? '/' : ''), url });
+      verified.set(url, directory ? { sha, tree: child.sha } : { sha, entry: child });
+    }
+    children = verified;
+    return { type: 'directory', permalink, entries };
   };
 }

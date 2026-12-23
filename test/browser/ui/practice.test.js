@@ -1,6 +1,6 @@
 import { loadPage } from './load-page.js';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { registerSource } from '../../../src/data/library.js';
+import { registerSource, resetProgress } from '../../../src/data/library.js';
 import { mountHome } from '../../../src/ui/home/page.jsx';
 import { mountPractice } from '../../../src/ui/practice/page.jsx';
 import * as historyStore from '../../../src/data/indexeddb-history.js';
@@ -12,7 +12,8 @@ const el = (id) => document.getElementById(id);
 
 beforeEach(() => {
   vi.mocked(historyStore.loadHistory).mockReset();
-  vi.mocked(historyStore.saveResult).mockReset();
+  vi.mocked(historyStore.commitScores).mockReset();
+  vi.mocked(historyStore.practiceSnapshot).mockReset();
   loadPage('lesson.html');
 });
 
@@ -41,9 +42,10 @@ it('starts in system appearance and can switch either way without losing the les
   expect(el('code').textContent).toBe('   <img>\tx');
   expect(el('code').querySelector('.cursor').textContent).toBe('<');
   expect(el('theme').getAttribute('aria-label')).toBe('Switch to dark mode');
-  const firstCharacter = el('code').querySelector('.cursor');
+  const firstBlock = el('code').firstElementChild;
   type('<img>');
-  expect(el('code').firstElementChild).toBe(firstCharacter);
+  expect(el('code').firstElementChild).toBe(firstBlock);
+  expect(el('code').querySelector('.correct').textContent).toBe('<img>');
   for (const mode of ['dark', 'light']) {
     el('theme').click();
     expect(document.documentElement.dataset.theme).toBe(mode);
@@ -70,10 +72,10 @@ it('starts in system appearance and can switch either way without losing the les
 
 it('keeps keyboard focus on settings when the initial lesson finishes loading', async () => {
   const history = Promise.withResolvers();
-  vi.mocked(historyStore.loadHistory).mockReturnValueOnce(history.promise);
+  vi.mocked(historyStore.practiceSnapshot).mockReturnValueOnce(history.promise);
   const loading = mountPractice(document, '', '#example-filter');
   el('settings').focus();
-  history.resolve([]);
+  history.resolve({ records: [], generation: 0 });
   await loading;
   expect(el('practice').hidden).toBe(false);
   expect(document.activeElement).toBe(el('settings'));
@@ -165,6 +167,42 @@ it('resumes the first unfinished segment when a saved lesson is reopened', async
   expect(el('tab').hidden).toBe(true);
 });
 
+it('narrows large segment lists to a range without losing the source position', async () => {
+  const file = await registerSource(
+    { name: 'many.txt', text: 'x'.repeat(2048) + 'y' },
+    { limits: { maxLines: 1, maxPoints: 1 } }
+  );
+  await mountPractice(document, '', `#${file.id}`);
+  el('stop').click();
+  const ranges = el('segment-range');
+  expect(ranges.labels[0].textContent).toContain('Segment range');
+  expect(Array.from(ranges.options, (option) => option.text)).toEqual([
+    '1–1024',
+    '1025–2048',
+    '2049–2049',
+  ]);
+  expect(ranges.selectedIndex).toBe(0);
+  ranges.selectedIndex = 1;
+  ranges.dispatchEvent(new Event('change'));
+  const select = el('segment');
+  expect(select.options).toHaveLength(1024);
+  select.selectedIndex = 1;
+  select.dispatchEvent(new Event('change'));
+  el('start').click();
+  expect(el('active-segment').textContent).toContain('1026/2049');
+  el('stop').click();
+  expect(el('segment-range').selectedIndex).toBe(1);
+  expect(el('segment').selectedIndex).toBe(1);
+  expect(el('segment').value).toContain('1026/2049');
+  el('segment-range').selectedIndex = 2;
+  el('segment-range').dispatchEvent(new Event('change'));
+  expect(el('segment').options).toHaveLength(1);
+  el('start').click();
+  type('y');
+  await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+  expect((await loadHistory())[0].segment).toBe(2048);
+});
+
 it('starts the segment chosen in setup and keeps that choice when practice stops', async () => {
   await selectFile('first\n'.repeat(20) + 'last');
   el('stop').click();
@@ -190,41 +228,119 @@ it('offers the built-in lesson if storage is unavailable but does not pretend a 
   expect(el('notice').textContent).toBe('Could not load saved lessons.');
 });
 
-it('does not mark a newer, failed attempt as saved when an earlier attempt succeeds late', async () => {
+it('serializes a second completion behind the first, keeping its own failure status', async () => {
   await selectFile('x');
   const first = Promise.withResolvers();
   const save = vi
-    .mocked(historyStore.saveResult)
+    .mocked(historyStore.commitScores)
     .mockImplementationOnce(() => first.promise)
     .mockRejectedValueOnce(new Error('second attempt failed'));
   type('x');
   el('finish').click();
   el('start').click();
   type('x');
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(el('outcome').hidden).toBe(false);
+  expect(el('entry').value).toBe('');
+  expect(el('saved').textContent).toBe('Saving…');
+  const [record] = save.mock.calls[0][0];
+  await historyStore.saveResult(record);
+  first.resolve(true);
   await vi.waitFor(() => expect(el('retry').hidden).toBe(false));
-  const record = save.mock.calls[0][0];
-  vi.mocked(historyStore.loadHistory).mockResolvedValue([record]);
-  first.resolve();
+  expect(save.mock.calls[1][0]).toHaveLength(1);
   await vi.waitFor(() => expect(el('progress').textContent).toBe('1 / 1 segments saved'));
   expect(el('saved').textContent).toBe('Not saved. Local history was not updated.');
   expect(el('retry').hidden).toBe(false);
 });
 
-it('does not overwrite the latest result when an earlier save fails late', async () => {
+it('retries the same result ID when a completion occurs during a failed save', async () => {
   await selectFile('x');
   const first = Promise.withResolvers();
-  vi.mocked(historyStore.saveResult).mockImplementationOnce(() => first.promise);
+  const save = vi.mocked(historyStore.commitScores).mockImplementationOnce(() => first.promise);
   type('x');
   expect(el('saved').textContent).toBe('Saving…');
   el('finish').click();
   el('start').click();
   type('x');
-  await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
   first.reject(new Error('first attempt failed late'));
-  await first.promise.catch(() => {});
-  expect(el('saved').textContent).toBe('Saved in this browser.');
+  await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
   expect(el('retry').hidden).toBe(true);
+  expect(save.mock.calls[1][0][0]).toEqual(save.mock.calls[0][0][0]);
+  expect(await loadHistory()).toHaveLength(2);
+});
+
+it('keeps an unsaved result across segments, without polling or retaining typed text', async () => {
+  const first = 'a'.repeat(1000);
+  await selectFile(first + 'bc');
+  const save = vi.mocked(historyStore.commitScores).mockRejectedValueOnce(new Error('offline'));
+  type(first);
+  await vi.waitFor(() => expect(el('retry').hidden).toBe(false));
+  expect(el('entry').value).toBe('');
+  el('next').click();
+  type('x🐈');
+  expect(el('hint').textContent).toContain('Backspace');
+  expect(el('retry').closest('[hidden]')).toBeNull();
+  type(null, 'deleteContentBackward');
+  expect(el('entry').value).toBe('x');
+  type(null, 'deleteContentBackward');
+  expect(save).toHaveBeenCalledTimes(1);
+  type('bc');
+  await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+  expect((await loadHistory()).map((r) => r.segment).toSorted()).toEqual([0, 1]);
+  expect(save).toHaveBeenCalledTimes(2);
+});
+
+it('does not retry an already committed score when only the progress read fails', async () => {
+  await selectFile('x');
+  vi.mocked(historyStore.practiceSnapshot).mockRejectedValueOnce(new Error('cannot read'));
+  type('x');
+  await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
+  expect(el('retry').hidden).toBe(true);
+  expect(el('storage-notice').textContent).toContain('unavailable');
+  expect(el('progress').hidden).toBe(true);
   expect(await loadHistory()).toHaveLength(1);
+});
+
+it('discards a failed retry after another tab clears history', async () => {
+  await selectFile('x');
+  vi.mocked(historyStore.commitScores).mockRejectedValueOnce(new Error('offline'));
+  type('x');
+  await vi.waitFor(() => expect(el('retry').hidden).toBe(false));
+  await historyStore.clearHistory();
+  el('retry').click();
+  await vi.waitFor(() => expect(el('storage-notice').textContent).toContain('cleared'));
+  expect(await loadHistory()).toEqual([]);
+  expect(el('retry').hidden).toBe(true);
+  el('start').click();
+  type('x');
+  await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+  expect(await loadHistory()).toHaveLength(1);
+});
+
+it('drops pending scores on exit and rechecks the source revision when restored', async () => {
+  const file = await registerSource({ name: 'old', text: 'x' });
+  const practice = await mountPractice(document, '', `#${file.id}`);
+  vi.mocked(historyStore.commitScores).mockRejectedValueOnce(new Error('offline'));
+  type('x');
+  await vi.waitFor(() => expect(el('retry').hidden).toBe(false));
+  practice.leave();
+  expect(el('retry').hidden).toBe(true);
+  await resetProgress(file);
+  practice.restore({ persisted: false });
+  expect(el('workspace').hidden).toBe(false);
+  practice.restore({ persisted: true });
+  await vi.waitFor(() => expect(el('workspace').hidden).toBe(true));
+  expect(el('notice').textContent).toContain('another tab');
+  expect(await loadHistory()).toEqual([]);
+});
+
+it('does not overwrite a cleared history when the initial generation was unreadable', async () => {
+  await historyStore.clearHistory();
+  vi.mocked(historyStore.practiceSnapshot).mockRejectedValueOnce(new Error('read denied'));
+  await selectFile('x');
+  type('x');
+  await vi.waitFor(() => expect(el('storage-notice').textContent).toContain('cleared'));
+  expect(await loadHistory()).toEqual([]);
 });
 
 it('rejects an untypable file before showing the workspace', async () => {
@@ -273,6 +389,27 @@ it('returns to the current input position after checking lesson details', async 
   expect(el('code').querySelector('.cursor').textContent).toBe('b');
 });
 
+it('bounds source nodes and keeps the cursor and errors across text blocks', async () => {
+  const text = 'a'.repeat(255) + '🐈b' + 'c'.repeat(743);
+  await selectFile(text);
+  const code = el('code');
+  expect(code.querySelectorAll('span').length).toBeLessThan(20);
+  type('a'.repeat(255) + '🐈');
+  expect(code.querySelector('.cursor').textContent).toBe('b');
+  type(null, 'deleteContentBackward');
+  expect(code.querySelector('.cursor').textContent).toBe('🐈');
+  expect(el('entry').value).toBe('a'.repeat(255));
+  type('zb');
+  expect(code.querySelector('.wrong').textContent).toBe('🐈');
+  expect(code.textContent).toBe(text);
+  type(null, 'deleteContentBackward');
+  type(null, 'deleteContentBackward');
+  type(text.slice(255));
+  await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+  expect(code.textContent).toBe(text);
+  expect(code.querySelector('.cursor')).toBeNull();
+});
+
 it('moves the inline cursor forward on input and backward on correction', async () => {
   await selectFile('ab');
   el('start').click();
@@ -305,6 +442,25 @@ it('saves elapsed milliseconds from the first counted input to completion', asyn
   expect(document.activeElement).toBe(el('outcome'));
 });
 
+it('describes whitespace and keeps the focused cursor visible after a literal tab', async () => {
+  await selectFile('x \t\nz');
+  type('x');
+  expect(el('hint').textContent).toBe('Type a space.');
+  type(' ');
+  expect(el('hint').textContent).toBe('Insert literal tab');
+  el('tab').focus();
+  el('tab').click();
+  expect(document.activeElement).toBe(el('entry'));
+  expect(el('hint').textContent).toBe('Press Enter.');
+  const cursor = el('code').querySelector('.cursor');
+  expect(cursor.hasAttribute('data-newline')).toBe(true);
+  const scroll = vi.spyOn(cursor, 'scrollIntoView');
+  await new Promise(requestAnimationFrame);
+  expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  type(null, 'insertLineBreak');
+  expect(el('hint').textContent).toBe('Type the highlighted character.');
+});
+
 it('counts an IME commit once and accepts the next ordinary input', async () => {
   await selectFile('猫a');
   el('start').click();
@@ -312,7 +468,10 @@ it('counts an IME commit once and accepts the next ordinary input', async () => 
   el('entry').dispatchEvent(new Event('compositionstart'));
   el('entry').dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: 'ね' }));
   el('entry').dispatchEvent(Object.assign(new Event('compositionupdate'), { data: 'ねこ' }));
-  expect(el('code').querySelector('.cursor').dataset.preedit).toBe('ねこ');
+  const composing = el('code').querySelector('.cursor');
+  expect(composing.dataset.preedit).toBe('ねこ');
+  el('entry').dispatchEvent(new CompositionEvent('compositionupdate', { data: '' }));
+  expect(composing.dataset.preedit).toBeUndefined();
   type('interim');
   expect(el('entry').value).toBe('');
   el('entry').dispatchEvent(Object.assign(new Event('compositionend'), { data: '猫' }));
