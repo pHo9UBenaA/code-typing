@@ -30,6 +30,11 @@ it('can finish by deleting an extra code point after an IME commit', () => {
   });
 });
 
+it('backspaces one point between a BMP boundary character and a surrogate pair', () => {
+  const lesson = editLesson(newLesson('\uffff🐈'), '\uffffx🐈', 1);
+  expect(editLesson(lesson, null, 2, 2)).toMatchObject({ text: '\uffff🐈', complete: true });
+});
+
 it('counts corrections independently of mistakes for arbitrary Unicode targets', () => {
   fc.assert(
     fc.property(fc.string({ unit: 'binary', minLength: 1 }), (target) => {

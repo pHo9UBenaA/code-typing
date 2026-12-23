@@ -4,7 +4,9 @@
 
 ## Input lifetime
 
-Keep editing pure. For append-only input the target already supplies every correct character. Retain the position and outstanding differences separately from cumulative mistakes and corrections. Backspace can remove a difference, but never decrements the historical mistake count. Compare after a whole IME commit, not halfway through it. Count code points for scoring and UTF-16 units for textarea offsets.
+Keep editing pure. Retain committed text and the length of its matching prefix separately from historical counters. An edit after the first mismatch cannot change that prefix. For an earlier edit, resume comparison at the edit position and stop at the first mismatch. Complete only when the prefix covers both the input and the target. Apply a whole IME commit to the selection captured before composition.
+
+Use UTF-16 offsets for textarea selections and Unicode code points for scoring and highlighting. Map pointer positions and vertical movement against the rendered source, not the textarea: skipped indentation and syntax occupy screen space but have no input positions. Replacing a selection counts both removed and inserted points, preserving `inputs - 2 × corrections` as the completed target length for WPM.
 
 The surface owns native event listeners, the input buffer and cursor updates. End their lifetime on completion, stop or replacement, not when a later save finishes. A result needs counters and timing, not an editor, a DOM reference or the typed string. Retain the highlighted source while the result is visible.
 

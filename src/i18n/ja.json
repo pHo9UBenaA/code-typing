@@ -70,7 +70,7 @@
   "Five completed characters count as one word.": "入力対象の5文字を1語として計算します。",
   "Segment complete": "この区間の練習が終わりました",
   "Retry save": "保存を再試行",
-  "Use Backspace to correct the text from the end.": "Backspace で末尾から入力を修正してください。",
+  "Select the underlined mistake to replace it, or use Backspace.": "下線のある箇所を選択して入力し直すか、Backspace で削除してください。",
   "Type a space.": "スペースを入力してください。",
   "Press Enter.": "Enter を押してください。",
   "Unsaved results: {count}. Leaving this page will discard them.": "未保存の結果が {count} 件あります。このページを離れると失われます。",

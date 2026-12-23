@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { editLesson, newLesson, typedText } from '../../../src/practice/lesson.js';
+import { editLesson, newLesson } from '../../../src/practice/lesson.js';
 
 // The reference editor stores text, not an array of key events. Count inserted
 // characters from the final length and the number of successful deletions.
@@ -17,19 +17,21 @@ function command(edit) {
           model.removed++;
         } else if (edit) {
           for (const point of edit) {
-            const position = Array.from(model.text).length;
-            if (point !== Array.from(model.target)[position]) model.errors++;
+            const aligned = model.target.startsWith(model.text);
             model.text += point;
+            if (aligned && !model.target.startsWith(model.text)) model.errors++;
           }
         }
       }
       if (before !== model.text) model.started ??= now;
       actual.lesson = editLesson(actual.lesson, edit, now);
-      expect(typedText(actual.lesson)).toBe(model.text);
+      expect(actual.lesson.text).toBe(model.text);
+      const points = [...model.text];
+      const mismatch = points.findIndex((point, i) => point !== [...model.target][i]);
       expect(actual.lesson).toMatchObject({
         target: [...model.target],
         length: [...model.text].length,
-        utf16Length: model.text.length,
+        matched: mismatch < 0 ? points.length : mismatch,
         inputs: [...model.text].length + 2 * model.removed,
         corrections: model.removed,
         mistakes: model.errors,
@@ -39,6 +41,32 @@ function command(edit) {
     },
   };
 }
+
+it('edits arbitrary ranges without splitting code points or changing the original lesson', () => {
+  const point = fc.constantFrom('a', 'b', '🐈', '\n', '\uffff');
+  const text = fc.array(point, { maxLength: 15 });
+  fc.assert(
+    fc.property(text, text, fc.nat(), fc.nat(), (prefix, insert, left, right) => {
+      const target = [...prefix, '!'];
+      const original = editLesson(newLesson(target.join('')), prefix.join(''), 1);
+      const start = left % (prefix.length + 1);
+      const end = start + (right % (prefix.length - start + 1));
+      const offset = (index) => prefix.slice(0, index).join('').length;
+      const edited = editLesson(original, insert.join('') || null, 2, offset(start), offset(end));
+      const from = !insert.length && start === end ? Math.max(0, start - 1) : start;
+      const expected = prefix.toSpliced(from, end - from, ...insert);
+      const mismatch = expected.findIndex((value, index) => value !== target[index]);
+      expect(edited).toMatchObject({
+        text: expected.join(''),
+        length: expected.length,
+        matched: mismatch < 0 ? expected.length : mismatch,
+        inputs: prefix.length + insert.length + end - from,
+        corrections: end - from,
+      });
+      expect(original.text).toBe(prefix.join(''));
+    })
+  );
+});
 
 it('matches a text editor after every commit, correction and late input', () => {
   const extended = process.env.EXTENDED_TESTS === '1';

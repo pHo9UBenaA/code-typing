@@ -32,6 +32,42 @@ test('clear in another tab cancels partial input and allows a fresh attempt', as
   await expect(home.locator('#history li')).toHaveCount(1);
 });
 
+test('edit earlier lines and drag across a warning without counting shifted input', async ({
+  page,
+}) => {
+  await page.goto('/?hl=en');
+  await page.locator('#source').setInputFiles({
+    name: 'edit.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('  abc\n\n  def'),
+  });
+  await page.getByRole('link', { name: /edit.txt/ }).click();
+  const field = page.locator('#entry');
+  await expect(field).toBeFocused();
+  await page.keyboard.insertText('axc\ndyf');
+  await expect(page.locator('.wrong')).toHaveText('b');
+  await expect(page.locator('.warning').last()).toHaveText('def');
+  await field.press('ArrowUp');
+  await field.press('ArrowLeft');
+  await field.press('Shift+ArrowLeft');
+  await expect(page.locator('.selected')).toHaveText('b');
+  await field.press('b');
+  await expect(page.locator('.wrong')).toHaveText('e');
+  await field.press('ArrowDown');
+  const mac = await page.evaluate(() => navigator.platform.includes('Mac'));
+  await field.press(mac ? 'Control+p' : 'ArrowUp');
+  await expect(page.locator('.cursor')).toHaveText('c');
+  const box = await page.locator('.wrong').boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 1, y);
+  await page.mouse.up();
+  await expect(page.locator('.selected')).toHaveText('e');
+  await field.press('e');
+  await expect(page.locator('#metrics')).toContainText('Inputs: 11 · Mistakes: 1 · Corrections: 2');
+});
+
 test('the cursor follows a long wrapped line in both directions', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 480 });
   await page.goto('/?hl=ja&theme=dark');
@@ -44,6 +80,10 @@ test('the cursor follows a long wrapped line in both directions', async ({ page 
   await expect(page.locator('#entry')).toBeFocused();
   await page.keyboard.insertText('a'.repeat(850));
   await expect(page.locator('.cursor')).toBeInViewport();
+  await page.keyboard.press('ArrowUp');
+  expect(await page.locator('#entry').evaluate((field) => field.selectionStart)).toBeLessThan(850);
+  await page.keyboard.press('ArrowDown');
+  expect(await page.locator('#entry').evaluate((field) => field.selectionStart)).toBe(850);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.press('Backspace');
   await expect(page.locator('.cursor')).toBeInViewport();

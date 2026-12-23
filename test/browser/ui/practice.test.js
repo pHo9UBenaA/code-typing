@@ -1,3 +1,4 @@
+import '../../../src/ui/style.css';
 import { loadPage } from './load-page.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { registerSource, resetProgress } from '../../../src/data/library.js';
@@ -408,6 +409,85 @@ it('bounds source nodes and keeps the cursor and errors across text blocks', asy
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
   expect(code.textContent).toBe(text);
   expect(code.querySelector('.cursor')).toBeNull();
+});
+
+it('repairs a missing point without counting the displaced suffix as mistakes', async () => {
+  await selectFile('abc🐈d');
+  const entry = el('entry');
+  type('ac🐈d');
+  expect(el('code').querySelector('.wrong').textContent).toBe('b');
+  expect(el('code').querySelector('.warning').textContent).toBe('c🐈');
+  entry.setSelectionRange(1, 1);
+  type('b');
+  await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+  expect(await loadHistory()).toMatchObject([{ inputs: 5, mistakes: 1, corrections: 0 }]);
+});
+
+it('deletes whole code points in either direction and replaces a backward selection by IME', async () => {
+  await selectFile('a猫b');
+  const entry = el('entry');
+  type('a🐈zzb');
+  type(null, 'deleteContentForward');
+  expect(entry.value).toBe('a🐈zzb');
+  entry.setSelectionRange(1, 1);
+  type(null, 'deleteContentForward');
+  expect(entry.value).toBe('azzb');
+  expect(entry.selectionStart).toBe(1);
+  entry.setSelectionRange(1, 3, 'backward');
+  entry.dispatchEvent(new Event('select'));
+  expect(el('code').querySelector('.cursor.selected').textContent).toBe('猫');
+  entry.dispatchEvent(new CompositionEvent('compositionstart'));
+  entry.value = 'aねこb';
+  entry.dispatchEvent(new CompositionEvent('compositionend', { data: '猫' }));
+  await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
+  expect(await loadHistory()).toMatchObject([{ inputs: 9, mistakes: 1, corrections: 3 }]);
+});
+
+it('moves by visible lines and extends a selection with macOS control keys', async () => {
+  await selectFile('  abc\n  d🐈f');
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+  const entry = el('entry');
+  function control(key, shiftKey = false) {
+    entry.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey }));
+    return [entry.selectionStart, entry.selectionEnd];
+  }
+  type('axc\nd🐈f');
+  expect(control('a')).toEqual([4, 4]);
+  expect(control('p')).toEqual([0, 0]);
+  expect(control('e')).toEqual([3, 3]);
+  expect(control('b')).toEqual([2, 2]);
+  expect(control('b', true)).toEqual([1, 2]);
+  expect(entry.selectionDirection).toBe('backward');
+  expect(control('n')).toEqual([5, 5]);
+  expect(control('f')).toEqual([7, 7]);
+  expect(control('b')).toEqual([5, 5]);
+  expect(control('e')).toEqual([8, 8]);
+  expect(control('z')).toEqual([8, 8]);
+  entry.setSelectionRange(1, 2);
+  type('b');
+  expect(el('metrics').textContent).toContain('Inputs: 9 · Mistakes: 1 · Corrections: 1');
+});
+
+it('clamps pointer selection to typed text and maps through skipped indentation', async () => {
+  await selectFile('   abcde');
+  const entry = el('entry');
+  const code = el('code');
+  type('axcd');
+  vi.spyOn(code, 'setPointerCapture').mockImplementation(() => {});
+  vi.spyOn(code, 'hasPointerCapture').mockReturnValue(true);
+  const rect = code.querySelector('.wrong').getBoundingClientRect();
+  function pointer(type, x, shiftKey = false) {
+    code.dispatchEvent(
+      new PointerEvent(type, { clientX: x, clientY: rect.top + rect.height / 2, shiftKey })
+    );
+    return [entry.selectionStart, entry.selectionEnd];
+  }
+  expect(pointer('pointerdown', rect.left + 1)).toEqual([1, 1]);
+  expect(pointer('pointermove', rect.right - 1)).toEqual([1, 2]);
+  expect(pointer('pointerdown', rect.right + 100, true)).toEqual([1, 4]);
+  type(null, 'deleteContentBackward');
+  expect(entry.value).toBe('a');
+  expect(code.querySelector('.warning')).toBeNull();
 });
 
 it('moves the inline cursor forward on input and backward on correction', async () => {

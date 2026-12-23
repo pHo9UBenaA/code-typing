@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { newLesson, editLesson, typedText } from '../../practice/lesson.js';
-import { bindPracticeField } from './field.js';
+import { newLesson, editLesson, pointIndex } from '../../practice/lesson.js';
+import { bindPracticeField, select, selectionOf } from './field.js';
 import { showSegment } from './highlight.js';
 
 export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
@@ -12,47 +12,77 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
     if (!segment || finished) return;
     const field = entry.current;
     let lesson = newLesson(segment.target);
-    const highlight = showSegment(code.current, segment, lesson);
+    const { highlight, adjacentLine, positionAt } = showSegment(code.current, segment);
     let frame;
-    function describeCursor() {
-      const next = lesson.target[lesson.length];
-      if (next === undefined) return t('Use Backspace to correct the text from the end.');
+    let selection;
+    function describeCursor(focus) {
+      if (lesson.matched < lesson.length)
+        return t('Select the underlined mistake to replace it, or use Backspace.');
+      const next = lesson.target[focus];
       if (next === '\t') return t('Insert literal tab');
       if (next === ' ') return t('Type a space.');
       if (next === '\n') return t('Press Enter.');
       return t('Type the highlighted character.');
     }
-    hint.current.textContent = describeCursor();
-    function commit(edit, restore = false) {
-      const now = performance.now();
-      const previous = lesson;
-      lesson = editLesson(previous, edit, now);
-      if (restore) field.value = typedText(lesson);
-      else if (lesson !== previous) {
-        const start = Math.min(lesson.utf16Length, previous.utf16Length);
-        field.setRangeText(edit ?? '', start, previous.utf16Length, 'end');
-      }
-      field.setSelectionRange(lesson.utf16Length, lesson.utf16Length);
-      if (lesson === previous) return;
-      const cursor = highlight(previous, lesson, edit);
-      if (lesson.complete) {
-        const { inputs, mistakes, corrections, started } = lesson;
-        onComplete({ inputs, mistakes, corrections, started }, now);
-        return;
-      }
-      const message = describeCursor();
+    function render(force = false) {
+      const next = selectionOf(field);
+      if (!force && next.anchor === selection?.anchor && next.focus === selection.focus) return;
+      const initial = !selection;
+      selection = next;
+      const focus = pointIndex(lesson, next.focus);
+      const cursor = highlight(lesson, { anchor: pointIndex(lesson, next.anchor), focus });
+      if (lesson.complete) return;
+      const message = describeCursor(focus);
       if (hint.current.textContent !== message) hint.current.textContent = message;
+      if (initial) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() =>
         cursor.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       );
     }
-    const unbind = bindPracticeField(field, commit, (text) => {
-      const cursor = code.current.querySelector('.cursor');
-      if (cursor && text) cursor.dataset.preedit = text;
-      else if (cursor) delete cursor.dataset.preedit;
+    render();
+    function commit(edit, range = selection, restore = false, forward = false) {
+      const now = performance.now();
+      const start = Math.min(range.anchor, range.focus);
+      let end = Math.max(range.anchor, range.focus);
+      if (forward && start === end) {
+        if (end === lesson.text.length) edit = '';
+        else end += lesson.text.codePointAt(start) > 0xffff ? 2 : 1;
+      }
+      const previous = lesson;
+      lesson = editLesson(previous, edit, now, start, end);
+      if (restore) field.value = lesson.text;
+      if (lesson === previous) {
+        if (restore) select(field, range);
+        return;
+      }
+      const caret = end + lesson.text.length - previous.text.length;
+      if (restore) field.setSelectionRange(caret, caret);
+      else field.setRangeText(edit ?? '', caret - (edit?.length ?? 0), end, 'end');
+      render(true);
+      if (lesson.complete) {
+        const { inputs, mistakes, corrections, started } = lesson;
+        onComplete({ inputs, mistakes, corrections, started }, now);
+      }
+    }
+    function offsetAt(index) {
+      return [...lesson.text].slice(0, index).join('').length;
+    }
+    const unbind = bindPracticeField(field, code.current, {
+      commit,
+      render,
+      pointAt: (x, y) => offsetAt(positionAt(x, y, lesson.length)),
+      moveLine(offset, direction, column) {
+        const moved = adjacentLine(pointIndex(lesson, offset), direction, column, lesson.length);
+        return { column: moved.column, offset: offsetAt(moved.index) };
+      },
+      preview(text) {
+        const cursor = code.current.querySelector('.cursor');
+        if (cursor && text) cursor.dataset.preedit = text;
+        else if (cursor) delete cursor.dataset.preedit;
+      },
     });
-    insert.current = commit;
+    insert.current = () => commit('\t', selectionOf(field));
     return () => {
       cancelAnimationFrame(frame);
       unbind();
@@ -82,7 +112,7 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
           id="tab"
           hidden={!segment?.target.includes('\t')}
           onClick={() => {
-            insert.current('\t');
+            insert.current();
             if (!entry.current.hidden) entry.current.focus();
           }}
         >
