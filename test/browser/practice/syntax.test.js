@@ -5,7 +5,7 @@ import javascript from 'tree-sitter-javascript/tree-sitter-javascript.wasm?url';
 import typescript from 'tree-sitter-typescript/tree-sitter-typescript.wasm?url';
 import python from 'tree-sitter-python/tree-sitter-python.wasm?url';
 import { analyzeSource } from '../../../src/syntax/analyze.js';
-import { lessonLanguage } from '../../../src/practice/options.js';
+import { lessonLanguage } from '../../../src/syntax/languages.js';
 import { projectSegments } from '../../segments.js';
 
 const grammars = { javascript, typescript, python };
@@ -86,6 +86,23 @@ it('treats a JS hashbang as a comment but not a hashbang in a string', async () 
   const text = '#!/usr/bin/env node\nconsole.log("#!");';
   const { comments } = await analyze(text, 'javascript');
   expect(target(projectSegments(text, comments))).toBe('console.log("#!");');
+});
+
+it.each(['javascript', 'typescript'])(
+  'skips a using declaration ending in %s',
+  async (language) => {
+    const text = 'using x = foo();';
+    const { terminators } = await analyze(text, language);
+    expect(target(projectSegments(text, terminators))).toBe('using x = foo()');
+  }
+);
+
+it('skips TypeScript function signature endings but not member separators', async () => {
+  const text = 'declare function f(): void;\ninterface T { f(): void; }';
+  const { terminators } = await analyze(text, 'typescript');
+  expect(target(projectSegments(text, terminators))).toBe(
+    'declare function f(): void\ninterface T { f(): void; }'
+  );
 });
 
 it('retains TS type member separators', async () => {

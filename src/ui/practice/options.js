@@ -1,12 +1,14 @@
 import { planSegments } from '../../practice/options.js';
+import { languages } from '../../syntax/languages.js';
 import { modeKey, modeOptions } from '../../practice/mode.js';
 
 export function applicableMode(preference, language) {
   const options = modeOptions(preference);
+  const rules = languages[language];
   return modeKey({
     ...options,
-    comments: language && options.comments,
-    terminators: language && language !== 'python' && options.terminators,
+    comments: rules?.comments && options.comments,
+    terminators: rules?.terminators && options.terminators,
   });
 }
 

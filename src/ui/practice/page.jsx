@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { modeLabel, modeOptions } from '../../practice/mode.js';
-import { lessonLanguage } from '../../practice/options.js';
+import { lessonLanguage } from '../../syntax/languages.js';
 import { applicableMode, lessonOptions } from './options.js';
 import { completedSegments, fileProgress, wordsPerMinute } from '../../practice/progress.js';
 import { example, getSource, resetProgress, resizeSource } from '../../data/library.js';

@@ -1,12 +1,5 @@
 import { sourceLayout, sourceLines } from './source.js';
 
-export function lessonLanguage(name) {
-  const extension = name.toLowerCase().match(/\.([^.]+)$/)?.[1];
-  if (['js', 'mjs', 'cjs'].includes(extension)) return 'javascript';
-  if (['ts', 'mts', 'cts'].includes(extension)) return 'typescript';
-  return extension === 'py' ? 'python' : null;
-}
-
 // Keep Enter after a line with code, not after a line containing only omitted syntax.
 function markSkippedText(text, ranges) {
   const skipped = new Uint8Array(text.length);

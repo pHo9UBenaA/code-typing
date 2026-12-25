@@ -1,21 +1,7 @@
 import { Language, Parser } from 'web-tree-sitter';
+import { languages } from './languages.js';
 
-const terminatedStatements = new Set([
-  'lexical_declaration',
-  'variable_declaration',
-  'expression_statement',
-  'return_statement',
-  'throw_statement',
-  'break_statement',
-  'continue_statement',
-  'debugger_statement',
-  'do_statement',
-  'import_statement',
-  'export_statement',
-  'type_alias_declaration',
-]);
-
-function endsStatement(token) {
+function endsStatement(token, terminatedStatements) {
   const statement = token.parent;
   if (!terminatedStatements.has(statement.type) || token.endIndex !== statement.endIndex)
     return false;
@@ -35,13 +21,13 @@ export async function analyzeSource(text, coreURL, grammarURL, language) {
     if (!tree || tree.rootNode.hasError) throw new Error('Unrecognized syntax');
     const comments = [],
       terminators = [];
-    const tokens = tree.rootNode.descendantsOfType(
-      language === 'python' ? ['comment'] : ['comment', 'hash_bang_line', ';']
-    );
+    const rules = languages[language];
+    const types = rules.terminators ? [...rules.comments, ';'] : rules.comments;
+    const tokens = tree.rootNode.descendantsOfType(types);
     for (const token of tokens) {
       const range = [token.startIndex, token.endIndex];
       if (token.type !== ';') comments.push(range);
-      else if (endsStatement(token)) terminators.push(range);
+      else if (endsStatement(token, rules.terminators)) terminators.push(range);
     }
     return { comments, terminators };
   } finally {

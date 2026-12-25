@@ -1,8 +1,13 @@
 import { modeKey, modeOptions } from '../../practice/mode.js';
+import { languages } from '../../syntax/languages.js';
 import { SegmentSettings } from './segment-settings.jsx';
 import { IconButton } from './icon-button.jsx';
 import gear from '../icons/gear.svg?raw';
 
+const languageNames = (feature) =>
+  Object.values(languages)
+    .filter((rules) => rules[feature])
+    .map(({ name }) => name);
 const storageKey = 'code-typing:practice-mode';
 
 export function practiceSettings(view, redraw) {
@@ -120,7 +125,11 @@ export function Settings({ settings, t }) {
           </fieldset>
           <p class="settings-hint">
             {t(
-              'Applies the next time you start practice. Comment skipping supports JavaScript, TypeScript and Python. Semicolon skipping supports JavaScript and TypeScript.'
+              'Applies the next time you start practice. Skip comments: {comments}. Skip statement semicolons: {terminators}.',
+              {
+                comments: languageNames('comments').join(t(', ')),
+                terminators: languageNames('terminators').join(t(', ')),
+              }
             )}
           </p>
           <p class="settings-notice" role="status">
