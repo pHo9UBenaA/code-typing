@@ -57,6 +57,14 @@ function validName(name) {
   );
 }
 
+const names = new Intl.Collator('en', { numeric: true });
+function compareEntries(a, b) {
+  const aFile = a.children === undefined;
+  const bFile = b.children === undefined;
+  if (aFile !== bFile) return aFile ? 1 : -1;
+  return names.compare(a.name, b.name);
+}
+
 function entryKind(entry) {
   if (!validName(entry.path) || !fullSha.test(entry.sha)) return null;
   if (entry.type === 'tree' && entry.mode === '040000') return 'tree';
@@ -226,6 +234,7 @@ export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
       }
       // Only attach descendants of verified folders, regardless of API row order.
       for (const { parent, node } of nodes) folders.get(parent)?.push(node);
+      for (const siblings of folders.values()) siblings.sort(compareEntries);
       return entries;
     }
     const recursive = await listing(link.api, tree, true);

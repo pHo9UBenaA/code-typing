@@ -525,34 +525,44 @@ legend {
   max-block-size: 22rem;
   overflow: auto;
 }
-.folder-row,
-#github-directory label,
-.folder-row button {
+.tree-row {
+  --tree-control: 1.125rem;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: var(--tree-control) 1rem minmax(0, 1fr);
   align-items: center;
   gap: 0.5rem;
+  inline-size: 100%;
   min-block-size: 2rem;
-}
-#github-directory label,
-.folder-row button {
-  cursor: pointer;
-}
-.folder-row button {
-  padding: 0;
+  padding: 0.125rem 0.375rem;
   border: 0;
   text-align: start;
-  font-weight: 600;
+  cursor: pointer;
   background: transparent;
 }
-.folder-row:hover,
-#github-directory label:hover {
+.tree-row:hover {
   background: var(--bg);
 }
-#github-directory input {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
+.tree-row > :first-child {
+  text-align: center;
+  margin: 0;
+  inline-size: var(--tree-control);
+}
+.tree-row input {
+  block-size: var(--tree-control);
   accent-color: var(--accent);
+}
+.tree-icon {
+  aspect-ratio: 1;
+  inline-size: 100%;
+  background: var(--muted);
+  mask: url('./icons/file-16.svg') center / contain no-repeat;
+}
+.tree-row[aria-expanded] .tree-icon {
+  background: var(--accent);
+  mask-image: url('./icons/file-directory-fill-16.svg');
+}
+.tree-row[aria-expanded='true'] .tree-icon {
+  mask-image: url('./icons/file-directory-open-fill-16.svg');
 }
 .folder-content {
   margin-inline-start: min(0.8rem, 4%);

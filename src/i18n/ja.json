@@ -9,8 +9,6 @@
   "Files selected: {count}": "選択中のファイル：{count} 件",
   "Lessons added: {created}. Already saved: {existing}.": "教材を {created} 件追加しました。保存済み：{existing} 件。",
   "Stopped at {path}. {reason} Files processed: {count}.": "{path} で処理を中断しました。{reason} 処理済み：{count} 件。",
-  "Select all files in {name}": "{name} 内のファイルをすべて選択",
-  "Expand all folders inside to select this folder.": "一括選択するには、このフォルダーとその中のフォルダーをすべて開いてください。",
   "This repository is too large to load at once. Directories will load as you expand them.": "リポジトリが大きいため、フォルダーを初めて開くときに内容を読み込みます。",
   "Dismiss warning": "警告を閉じる",
   "Retry": "再試行",

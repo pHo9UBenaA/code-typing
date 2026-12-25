@@ -82,6 +82,32 @@ it('pins the default tip and navigates trees without fetching unselected source'
   ]);
 });
 
+it.each([false, true])(
+  'orders folders before files by name at every depth (lazy: %s)',
+  async (lazy) => {
+    const { open, routes, file } = fixture();
+    const folder = { type: 'tree', mode: '040000', sha: sub };
+    const rows = [
+      { ...file, path: 'Z.js' },
+      { ...folder, path: 'utils' },
+      { ...file, path: 'a.js' },
+      { ...folder, path: 'src' },
+    ];
+    routes.set(`/git/trees/${root}?recursive=1`, {
+      sha: root,
+      truncated: lazy,
+      tree: lazy ? [] : [...rows, ...rows.map((row) => ({ ...row, path: `src/${row.path}` }))],
+    });
+    for (const sha of [root, sub])
+      routes.set(`/git/trees/${sha}`, { sha, truncated: false, tree: rows });
+    const { entries } = await open(repo);
+    const names = ['src', 'utils', 'a.js', 'Z.js'];
+    expect(entries.map((entry) => entry.name)).toEqual(names);
+    const nested = entries[0].children ?? (await entries[0].load());
+    expect(nested.map((entry) => entry.name)).toEqual(names);
+  }
+);
+
 it('discards truncated recursive results and only trusts complete directory listings', async () => {
   const { open, routes, file } = fixture();
   routes.set(`/git/trees/${root}?recursive=1`, { sha: root, truncated: true, tree: [file] });

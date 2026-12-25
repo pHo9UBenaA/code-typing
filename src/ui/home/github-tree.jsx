@@ -16,43 +16,20 @@ export function TreeWarning({ picker, t }) {
   );
 }
 
-function selection(folder, selected) {
-  const files = [];
-  let complete = true;
-  let count = 0;
-  function visit(node) {
-    if (node.children === null) complete = false;
-    else if (node.children) node.children.forEach(visit);
-    else {
-      files.push(node);
-      if (selected.has(node)) count++;
-    }
-  }
-  visit(folder);
-  const checked = complete && count > 0 && count === files.length;
-  return { files, checked, partial: count > 0 && !checked, complete };
-}
-
 function Folder({ folder, picker, t }) {
-  const { files, checked, partial, complete } = selection(folder, picker.selected);
   const expanded = !!folder.expanded;
   return (
     <>
-      <div class="folder-row">
-        <input
-          type="checkbox"
-          aria-label={t('Select all files in {name}', { name: folder.name })}
-          title={complete ? undefined : t('Expand all folders inside to select this folder.')}
-          disabled={!complete || !files.length}
-          checked={checked}
-          indeterminate={partial}
-          onChange={(e) => picker.check(files, e.currentTarget.checked)}
-        />
-        <button aria-expanded={expanded} onClick={() => picker.toggle(folder)}>
-          <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
-          {folder.name}
-        </button>
-      </div>
+      <button
+        type="button"
+        class="tree-row"
+        aria-expanded={expanded}
+        onClick={() => picker.toggle(folder)}
+      >
+        <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+        <span class="tree-icon" aria-hidden="true" />
+        <span class="tree-name">{folder.name}</span>
+      </button>
       {expanded && (
         <div class="folder-content">
           {folder.loading && <span role="status">{t('Loading…')}</span>}
@@ -60,6 +37,7 @@ function Folder({ folder, picker, t }) {
             <div class="folder-error" role="status">
               {folder.error}{' '}
               <button
+                type="button"
                 onClick={(e) => {
                   e.currentTarget.closest('li').querySelector('[aria-expanded]').focus();
                   picker.toggle(folder, true);
@@ -89,13 +67,14 @@ export function GitHubTree({ picker, t, entries = picker.entries }) {
           {entry.children !== undefined ? (
             <Folder folder={entry} picker={picker} t={t} />
           ) : (
-            <label>
+            <label class="tree-row">
               <input
                 type="checkbox"
                 checked={picker.selected.has(entry)}
-                onChange={(e) => picker.check([entry], e.currentTarget.checked)}
+                onChange={(e) => picker.check(entry, e.currentTarget.checked)}
               />
-              {entry.name}
+              <span class="tree-icon" aria-hidden="true" />
+              <span class="tree-name">{entry.name}</span>
             </label>
           )}
         </li>

@@ -123,11 +123,9 @@ export function createPicker({ document, page, register, refresh, redraw }) {
     add() {
       return select('select', saveSelected);
     },
-    check(files, checked) {
-      for (const file of files) {
-        if (checked) picker.selected.add(file);
-        else picker.selected.delete(file);
-      }
+    check(file, checked) {
+      if (checked) picker.selected.add(file);
+      else picker.selected.delete(file);
       picker.notice = '';
       redraw();
     },

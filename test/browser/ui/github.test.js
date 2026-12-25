@@ -88,7 +88,7 @@ it('retains unprocessed selections after a partial batch and retries without dow
   const sha = new Uint8Array(
     await crypto.subtle.digest('SHA-1', new TextEncoder().encode('blob 1\0a'))
   ).toHex();
-  const files = ['a.js', 'b.js', 'c.js'].map((name) => ({
+  const blobs = ['a.js', 'b.js', 'c.js'].map((name) => ({
     type: 'blob',
     mode: '100644',
     size: 1,
@@ -103,7 +103,7 @@ it('retains unprocessed selections after a partial batch and retries without dow
       Response.json({
         sha: tree,
         truncated: false,
-        tree: [{ type: 'tree', mode: '040000', path: 'src', sha: tree }, ...files],
+        tree: [{ type: 'tree', mode: '040000', path: 'src', sha: tree }, ...blobs],
       })
     )
     .mockResolvedValueOnce(new Response('a'))
@@ -113,14 +113,14 @@ it('retains unprocessed selections after a partial batch and retries without dow
   await mount(request);
   await open(repo);
   const directory = el('github-directory');
-  const all = directory.querySelector('input');
-  all.click();
+  expect(directory.querySelector('input')).toBeNull();
   directory.querySelector('button').click();
-  const first = directory.querySelector('label input');
-  directory.querySelector('li:last-child > label input').click();
-  expect(all.indeterminate).toBe(true);
-  all.click();
-  expect(first.checked).toBe(true);
+  const files = [...directory.querySelectorAll('input')];
+  expect(files).toHaveLength(3);
+  for (const file of files) file.click();
+  files[2].click();
+  expect(files[2].checked).toBe(false);
+  files[2].click();
   el('github-select').click();
   el('github-form').dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(4));
@@ -131,12 +131,11 @@ it('retains unprocessed selections after a partial batch and retries without dow
   pending.resolve(new Response(null, { status: 503 }));
   await vi.waitFor(() => expect(el('github-controls').disabled).toBe(false));
   expect(el('notice').textContent).toContain('src/b.js');
-  expect(first.checked).toBe(false);
-  expect(all.indeterminate).toBe(true);
+  expect(files.map((file) => file.checked)).toEqual([false, true, true]);
   el('github-select').click();
   await vi.waitFor(() => expect(el('github-controls').disabled).toBe(false));
   expect(el('notice').textContent).toContain('2 件追加');
-  expect(all.indeterminate).toBe(false);
+  expect(files.every((file) => !file.checked)).toBe(true);
   expect(
     request.mock.calls.slice(2).map(([url]) => new URL(url).pathname.split('/').pop())
   ).toEqual(['a.js', 'b.js', 'b.js', 'c.js']);
@@ -165,7 +164,7 @@ it('keeps the selected entry available for retry after a slow failure', async ()
   expect(warning.nextElementSibling).toBe(directory);
   warning.querySelector('button').click();
   const folder = directory.querySelector('[aria-expanded]');
-  expect(directory.querySelector('input').disabled).toBe(true);
+  expect(directory.querySelector('input')).toBeNull();
   folder.click();
   expect(directory.textContent).toContain('読み込み中…');
   expect(el('github-controls').disabled).toBe(false);

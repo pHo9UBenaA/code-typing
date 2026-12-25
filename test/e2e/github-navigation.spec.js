@@ -37,6 +37,7 @@ async function serveRepository(page) {
         sha: root,
         truncated: false,
         tree: [
+          { ...files[0], path: 'README.md' },
           ...files.map((file) => ({ ...file, path: `src/${file.path}` })),
           { type: 'tree', mode: '040000', path: 'src', sha: folder },
         ],
@@ -67,23 +68,33 @@ test('opening the origin browses again; selecting files preserves the folder', a
   const open = page.getByRole('button', { name: 'Open GitHub URL' });
   const select = page.getByRole('button', { name: 'Add lessons' });
   const folder = entries.getByRole('button', { name: 'src' });
-  const all = entries.getByRole('checkbox', { name: 'Select all files in src' });
+  const rootFile = entries.locator('label').filter({ hasText: 'README.md' });
   await url.fill(repo);
   await open.click();
   await expect(folder).toHaveAttribute('aria-expanded', 'false');
+  await expect(entries.getByRole('checkbox')).toHaveCount(1);
+  for (const column of ['.tree-icon', '.tree-name']) {
+    const directoryColumn = await folder.locator(column).boundingBox();
+    const fileColumn = await rootFile.locator(column).boundingBox();
+    expect(directoryColumn.x).toBeCloseTo(fileColumn.x, 1);
+  }
+  const icon = folder.locator('.tree-icon');
+  const closed = await icon.evaluate((el) => getComputedStyle(el).maskImage);
+  expect(closed).not.toBe('none');
   const nextCommit = '4'.repeat(40);
   advanceTip(nextCommit);
   await folder.click();
   await entries.getByLabel(names[0]).check();
   await folder.click();
-  await expect(all).toBeChecked({ indeterminate: true });
-  await all.check();
+  await expect(entries.getByRole('checkbox')).toHaveCount(1);
   await folder.click();
-  for (const name of names) await expect(entries.getByLabel(name)).toBeChecked();
+  expect(await icon.evaluate((el) => getComputedStyle(el).maskImage)).not.toBe(closed);
+  await expect(entries.getByLabel(names[0])).toBeChecked();
+  await entries.getByLabel(names[1]).check();
   expect(downloads).toEqual([]);
   await select.press('Enter');
   await expect(page.locator('#notice')).toHaveText('Lessons added: 2. Already saved: 0.');
-  await expect(all).not.toBeChecked();
+  await expect(entries.locator('input:checked')).toHaveCount(0);
   await expect(folder).toHaveAttribute('aria-expanded', 'true');
   await expect(url).toHaveValue(repo);
   await open.click();
