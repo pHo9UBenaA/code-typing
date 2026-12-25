@@ -14,8 +14,8 @@ export function lessonOptions(text, language) {
   let analysis;
 
   return {
-    async project(mode, limits) {
-      const options = { ...modeOptions(mode), ...limits };
+    async project(mode, { maxLines, maxPoints } = {}) {
+      const options = { ...modeOptions(mode), maxLines, maxPoints };
       if (!options.comments && !options.terminators) return planSegments(text, [], options);
       analysis ??= import('../../syntax/load.js')
         .then(({ loadRanges }) => loadRanges(text, language))

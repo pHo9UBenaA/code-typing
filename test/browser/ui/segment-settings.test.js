@@ -2,7 +2,7 @@ import { h, render } from 'preact';
 import { expect, it, vi } from 'vitest';
 import { mountHome } from '../../../src/ui/home/page.jsx';
 import { mountPractice } from '../../../src/ui/practice/page.jsx';
-import { SegmentSettings } from '../../../src/ui/shared/segment-settings.jsx';
+import { importLimits, SegmentSettings } from '../../../src/ui/shared/segment-settings.jsx';
 import { loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
 import { getSource, registerSource } from '../../../src/data/library.js';
 import { defaultLimits } from '../../../src/practice/source.js';
@@ -47,6 +47,15 @@ it.each(['invalid JSON', '{"maxLines":0,"maxPoints":5}'])(
     expect(editor().characters.valueAsNumber).toBe(5);
   }
 );
+
+it('reads only segment dimensions from stored import preferences', () => {
+  const limits = { maxLines: 3, maxPoints: 50 };
+  localStorage.setItem(
+    'code-typing:import-limits',
+    JSON.stringify({ ...limits, comments: true, enterLines: 'none' })
+  );
+  expect(importLimits(window)).toEqual(limits);
+});
 
 it('synchronizes import limits from other tabs without replacing a draft', async () => {
   loadPage('index.html');

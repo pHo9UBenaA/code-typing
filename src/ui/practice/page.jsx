@@ -185,6 +185,9 @@ export async function mountPractice(document, search, hash = '') {
     )
       el('entry').focus({ preventScroll: true });
   }
+  function syncSetupMode() {
+    if (options && phase === 'setup' && mode !== preferredMode()) return prepare();
+  }
   async function prepare() {
     const current = ++request;
     mode = preferredMode();
@@ -242,6 +245,7 @@ export async function mountPractice(document, search, hash = '') {
       records = undefined;
       storageNotice = t('Local history unavailable. You can still practice.');
     }
+    await syncSetupMode();
   }
   function stop() {
     activeTarget = undefined;
@@ -261,7 +265,7 @@ export async function mountPractice(document, search, hash = '') {
   }
   async function finish() {
     stop();
-    if (mode !== preferredMode()) await prepare();
+    await syncSetupMode();
     if (document.activeElement === document.body) el('start').focus();
   }
   async function next() {
@@ -330,9 +334,7 @@ export async function mountPractice(document, search, hash = '') {
     await refreshHistory();
     if (!options) return;
     phase = 'setup';
-    settings.onChange = () => {
-      if (options && phase === 'setup' && mode !== preferredMode()) void prepare();
-    };
+    settings.onChange = syncSetupMode;
     if (await prepare()) start(index, document.activeElement === document.body);
     async function refresh() {
       await refreshHistory();

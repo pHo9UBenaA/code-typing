@@ -6,7 +6,7 @@ export const importLimitsKey = 'code-typing:import-limits';
 export function importLimits(view) {
   try {
     const saved = JSON.parse(view.localStorage.getItem(importLimitsKey));
-    if (validLimits(saved)) return saved;
+    if (validLimits(saved)) return { maxLines: saved.maxLines, maxPoints: saved.maxPoints };
   } catch {
     // Practice remains available when browser storage is unavailable.
   }

@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { createPageWindow, loadPage } from './load-page.js';
 import { mountHome } from '../../../src/ui/home/page.jsx';
 import { mountPractice } from '../../../src/ui/practice/page.jsx';
-import { loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
+import { clearHistory, loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
 import { registerSource } from '../../../src/data/library.js';
 import { loadRanges } from '../../../src/syntax/load.js';
 vi.mock('../../../src/syntax/load.js', () => ({ loadRanges: vi.fn() }));
@@ -55,6 +55,39 @@ function type(text) {
     new InputEvent('beforeinput', { inputType: 'insertText', data: text, cancelable: true })
   );
 }
+it('ignores unrelated fields in an existing lesson’s segment limits', async () => {
+  const limits = {
+    maxLines: 2,
+    maxPoints: 10,
+    typeIndent: true,
+    enterLines: 'none',
+    comments: true,
+  };
+  const source = await registerSource({ name: 'limits.txt', text: '  a\nb' }, { limits });
+  loadPage('lesson.html');
+  await mountPractice(document, '', `#${source.id}`);
+  expect(loadRanges).not.toHaveBeenCalled();
+  type('a\nb');
+  await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
+});
+
+it('applies deferred settings to the next attempt after another tab clears history', async () => {
+  const source = await registerSource({ name: 'clear.js', text: '// note\nx' });
+  loadPage('lesson.html');
+  const practice = await mountPractice(document, '', `#${source.id}`);
+  vi.mocked(loadRanges).mockResolvedValue({ comments: [[0, 7]], terminators: [] });
+  el('skip-comments').click();
+  expect(loadRanges).not.toHaveBeenCalled();
+  await clearHistory();
+  await practice.refresh();
+  el('start').click();
+  expect(el('active-segment').textContent).toContain('Skip comments');
+  type('x');
+  await vi.waitFor(async () =>
+    expect(await loadHistory()).toMatchObject([{ mode: 'comments', inputs: 1 }])
+  );
+});
+
 it('loads syntax on demand and reuses ranges across both independent options', async () => {
   const source = await mount('emoji.ts', '// 🐈\nx;');
   expect(loadRanges).not.toHaveBeenCalled();
