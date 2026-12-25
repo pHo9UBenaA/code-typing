@@ -14,6 +14,8 @@ Before running Vitest or using the pre-commit hook, install Chromium's headless 
 pnpm exec playwright install --only-shell chromium
 ```
 
+Vite prepares the Quint grammar when it resolves the syntax loader, including in production builds and browser tests. Node-only tests and benchmarks do not need it. A cold build supports macOS or Linux (arm64 or x86_64). It needs Bash, curl, tar, gzip, `sha256sum` or `shasum`, and access to GitHub for the grammar, Tree-sitter CLI and WASI SDK (over 100 MB in total). Run `pnpm run setup:quint-grammar` to prepare it before working offline. Only the verified WASM is cached, in `.cache/grammars/` and `${XDG_CACHE_HOME:-$HOME/.cache}/code-typing/` for fresh checkouts and pre-commit snapshots.
+
 Run `pnpm dev` for local practice or `pnpm build` to generate the static site in `dist/`. Serve the site over HTTPS or localhost.
 
 ## Local checks
@@ -45,7 +47,13 @@ Put file, storage, and network access in `src/data/`; these modules must not dep
 
 ## Syntax grammars
 
-Optional targets use `web-tree-sitter` and the upstream JavaScript, TypeScript and Python grammar WASMs. Vite emits the core and grammars as separate same-origin assets; the worker receives only the selected grammar URL. Serve the entire `dist/` directory, including `assets/` and `licenses/`. The first opt-in parses the entire local source off the UI thread, before projection onto existing segment boundaries; changing options reuses the ranges for that lesson. Neither ordinary practice nor GitHub import needs a parser service.
+Optional targets use `web-tree-sitter` and the JavaScript, TypeScript, Python and Quint grammar WASMs. Vite emits the core and grammars as separate same-origin assets; the worker receives only the selected grammar URL. Serve the entire `dist/` directory, including `assets/` and `licenses/`. The first opt-in parses the entire local source off the UI thread, before projection onto existing segment boundaries; changing options reuses the ranges for that lesson. Neither ordinary practice nor GitHub import needs a parser service.
+
+To update [the Quint grammar](https://github.com/gruhn/tree-sitter-quint/tree/release):
+
+1. Pin the new `release` commit and its source archive SHA-256 in `scripts/setup-quint-grammar.sh`. Review any upstream `LICENSE` changes and update `public/licenses/tree-sitter-quint.txt` if needed.
+2. Run `pnpm run setup:quint-grammar --rebuild` to bypass both caches. If the output changes, review the reported SHA-256, update `wasm_sha` and rerun the command. A checksum mismatch leaves existing caches untouched.
+3. Run `pnpm exec playwright test test/e2e/syntax-options.spec.js -g code.qnt` before committing. Do not commit the WASM.
 
 When updating grammars, run the real-WASM tests in `test/browser/practice/syntax.test.js` and the end-to-end suite, and update their distributed licenses. The native Node bindings in the grammar packages are not used or built. If a grammar update changes practice targets, version filtered checkpoints rather than reinterpreting old progress.
 

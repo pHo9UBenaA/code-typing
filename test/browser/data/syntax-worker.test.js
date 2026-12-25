@@ -11,6 +11,13 @@ it('loads the selected grammar in a real worker and rejects partial parses', asy
   await expect(loadRanges('let =', 'javascript')).rejects.toThrow('Analysis unavailable');
 });
 
+it('skips only Quint comments, preserving strings and optional declaration semicolons', async () => {
+  const text = '// 🐈\nmodule M { val s = "//;"; /* tail */ }';
+  const { comments, terminators } = await loadRanges(text, 'quint');
+  expect(comments.map(([start, end]) => text.slice(start, end))).toEqual(['// 🐈', '/* tail */']);
+  expect(terminators).toEqual([]);
+});
+
 it('returns ranges or a null failure through the worker message handler', async () => {
   const postMessage = vi.fn();
   vi.stubGlobal('self', { postMessage });
@@ -30,7 +37,7 @@ it('returns ranges or a null failure through the worker message handler', async 
   expect(postMessage).toHaveBeenLastCalledWith(null);
 });
 
-it.each(['javascript', 'typescript', 'python'])(
+it.each(['javascript', 'typescript', 'python', 'quint'])(
   'sends only the %s grammar URL and releases the worker',
   async (language) => {
     let worker;

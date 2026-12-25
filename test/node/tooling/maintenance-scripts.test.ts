@@ -33,6 +33,24 @@ const git = (cwd: string, ...args: string[]) =>
 const run = (cwd: string, env: NodeJS.ProcessEnv, script: string, ...args: string[]) =>
   spawnSync('/bin/bash', [resolve(projectRoot, script), ...args], { cwd, env, encoding: 'utf8' });
 
+it('rejects a corrupt Quint archive without replacing an existing grammar', () => {
+  const { cwd, env, stub } = fixture();
+  const directory = join(cwd, '.cache/grammars');
+  mkdirSync(directory, { recursive: true });
+  const grammar = join(directory, 'tree-sitter-quint.wasm');
+  writeFileSync(grammar, 'previous');
+  stub('curl', 'while [ "$1" != -o ]; do shift; done; printf corrupt > "$2"');
+  const result = run(
+    cwd,
+    { ...env, XDG_CACHE_HOME: cwd },
+    'scripts/setup-quint-grammar.sh',
+    '--rebuild'
+  );
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/SHA-256 mismatch for .*source\.tar\.gz/);
+  expect(readFileSync(grammar, 'utf8')).toBe('previous');
+});
+
 const scanner = (command: 'dir' | 'filesystem') => `
 if [ "\${1-}" = --help ]; then
   printf '%s\\n' '${command === 'dir' ? 'dir' : 'filesystem (fs)'}'

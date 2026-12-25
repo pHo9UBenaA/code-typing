@@ -26,7 +26,7 @@ Use **Practice settings** in the header to set what to skip. Both syntax options
 | --------------------------------------- | ------------- | ------------------------- |
 | `.js`, `.mjs`, `.cjs`, built-in example | Yes           | Yes                       |
 | `.ts`, `.mts`, `.cts`                   | Yes           | Yes                       |
-| `.py`                                   | Yes           | No                        |
+| `.py`, `.qnt`                           | Yes           | No                        |
 
 Other extensions, including `.tsx`, do not support syntax skipping. Skipped text remains visible but does not require typing or affect WPM. Comment markers in strings and Python docstrings remain targets. JavaScript and TypeScript can skip explicit semicolons ending recognized statements or declarations, not `for` header separators, empty statements, or type-member separators. In code-lines-only mode, lines containing only omitted syntax and whitespace need no Enter. All-lines mode requires every source LF, even inside skipped comments. Whitespace separating code from omitted text at a line edge does not need typing.
 

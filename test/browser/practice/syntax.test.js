@@ -20,6 +20,7 @@ it.each([
   ['a.mts', 'typescript'],
   ['a.cts', 'typescript'],
   ['a.py', 'python'],
+  ['a.QNT', 'quint'],
   ['a.js.txt', null],
   ['py', null],
 ])('selects the grammar by suffix: %s', (name, language) =>

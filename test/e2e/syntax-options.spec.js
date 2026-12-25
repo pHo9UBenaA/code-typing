@@ -27,6 +27,12 @@ for (const [name, code, expected, mode] of [
     'const x: number = 3',
     'Skip comments and statement semicolons',
   ],
+  [
+    'code.qnt',
+    '// note\nmodule M { val s = "//;" /* end */ }',
+    'module M { val s = "//;"  }',
+    'Skip comments',
+  ],
   ['code.py', '# note\nprint("#")', 'print("#")', 'Skip comments'],
 ]) {
   test(`uses browser-wide practice preferences for ${name} and keeps its mode history`, async ({

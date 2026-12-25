@@ -2,8 +2,9 @@ import coreURL from 'web-tree-sitter/web-tree-sitter.wasm?url';
 import javascript from 'tree-sitter-javascript/tree-sitter-javascript.wasm?url';
 import typescript from 'tree-sitter-typescript/tree-sitter-typescript.wasm?url';
 import python from 'tree-sitter-python/tree-sitter-python.wasm?url';
+import quint from 'virtual:tree-sitter-quint.wasm?url';
 
-const grammars = { javascript, typescript, python };
+const grammars = { javascript, typescript, python, quint };
 
 export async function loadRanges(text, language) {
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });

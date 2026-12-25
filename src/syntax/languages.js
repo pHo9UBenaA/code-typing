@@ -27,6 +27,7 @@ export const languages = {
     terminators: new Set([...scriptStatements, 'type_alias_declaration', 'function_signature']),
   },
   python: { name: 'Python', extensions: ['py'], comments: ['comment'] },
+  quint: { name: 'Quint', extensions: ['qnt'], comments: ['comment'] },
 };
 
 export function lessonLanguage(name) {

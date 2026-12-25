@@ -17,6 +17,7 @@
     "format": "oxfmt",
     "hook:pre-commit": "bash scripts/pre-commit/run.sh",
     "lint": "bash scripts/check-quality.sh --fix --lint-only",
+    "setup:quint-grammar": "bash scripts/setup-quint-grammar.sh",
     "setup:betterleaks": "bash scripts/install-betterleaks.sh",
     "bench": "vitest bench --run --project \"node (bench)\" --reporter=verbose",
     "test": "vitest run --coverage",

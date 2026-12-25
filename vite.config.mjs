@@ -1,7 +1,17 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
+
+const quintGrammar = {
+  name: 'quint-grammar',
+  resolveId(id) {
+    if (id !== 'virtual:tree-sitter-quint.wasm?url') return;
+    execFileSync('bash', ['scripts/setup-quint-grammar.sh'], { stdio: 'inherit' });
+    return join(import.meta.dirname, '.cache/grammars/tree-sitter-quint.wasm') + '?url';
+  },
+};
 
 function progressTraces(directory) {
   if (!directory) return {};
@@ -16,6 +26,7 @@ function progressTraces(directory) {
 
 export default defineConfig({
   base: './',
+  plugins: [quintGrammar],
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   optimizeDeps: {
     rolldownOptions: { transform: { jsx: { importSource: 'preact' } } },
