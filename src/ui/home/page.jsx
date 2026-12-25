@@ -57,7 +57,7 @@ function History({ records, cards, page, notice, onClear }) {
       });
       return !mode && groups.size === 1
         ? summary
-        : `${mode ? modeLabel(mode, t) : t('Default mode')}: ${summary}`;
+        : `${mode ? modeLabel(mode, t) : t('No syntax skipping')}: ${summary}`;
     });
   return (
     <section aria-labelledby="history-title">

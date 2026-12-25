@@ -8,6 +8,7 @@ import { loadRanges } from '../../../src/syntax/load.js';
 vi.mock('../../../src/syntax/load.js', () => ({ loadRanges: vi.fn() }));
 beforeEach(() => {
   vi.mocked(loadRanges).mockReset();
+  localStorage.setItem('code-typing:practice-mode', '');
 });
 const el = (id) => document.getElementById(id);
 async function mount(name, text) {
@@ -131,7 +132,7 @@ it('loads syntax on demand and reuses ranges across both independent options', a
   });
   loadPage('index.html');
   await mountHome(document, '');
-  expect(el('totals').textContent).toContain('Default mode: Lessons: 1 · Inputs: 8');
+  expect(el('totals').textContent).toContain('No syntax skipping: Lessons: 1 · Inputs: 8');
   expect(el('totals').textContent).toContain(
     'Skip comments and statement semicolons: Lessons: 1 · Inputs: 1'
   );
@@ -220,7 +221,7 @@ it('prepares the new mode on stop but does not steal focus from settings during 
 it.each([
   ['comments', ['skip-comments'], 'x;', 'Skip comments'],
   ['terminators', ['skip-terminators'], '// note\nx', 'Skip statement semicolons'],
-  [undefined, ['skip-comments', 'skip-comments'], '// note\nx;', 'Default mode'],
+  [undefined, ['skip-comments', 'skip-comments'], '// note\nx;', 'No syntax skipping'],
 ])('saves precisely the selected mode: %s', async (mode, switches, target, label) => {
   const text = '// note\nx;';
   const source = await mount('lesson.js', text);
@@ -276,12 +277,13 @@ it('restores the visible settings after Back and synchronizes them when storage 
   await mountHome(view.document, '');
   const comments = view.document.getElementById('skip-comments');
   const terminators = view.document.getElementById('skip-terminators');
-  view.localStorage.setItem('code-typing:practice-mode', 'comments+terminators');
+  expect([comments.checked, terminators.checked]).toEqual([false, false]);
+  view.localStorage.setItem('code-typing:practice-mode', 'comments');
   view.dispatchEvent(Object.assign(new view.Event('pageshow'), { persisted: true }));
-  expect([comments.checked, terminators.checked]).toEqual([true, true]);
+  expect([comments.checked, terminators.checked]).toEqual([true, false]);
   view.localStorage.clear();
   view.dispatchEvent(new view.StorageEvent('storage', { key: null }));
-  expect([comments.checked, terminators.checked]).toEqual([false, false]);
+  expect([comments.checked, terminators.checked]).toEqual([true, true]);
 });
 
 it('allows practice when browser storage denies access to preferences', async () => {
@@ -292,10 +294,10 @@ it('allows practice when browser storage denies access to preferences', async ()
     throw new DOMException('Storage disabled', 'SecurityError');
   });
   try {
-    await mount('lesson.js', 'x;');
-    expect(el('skip-terminators').checked).toBe(false);
     vi.mocked(loadRanges).mockResolvedValueOnce({ comments: [], terminators: [[1, 2]] });
-    await toggle('skip-terminators');
+    await mount('lesson.js', 'x;');
+    expect(el('skip-terminators').checked).toBe(true);
+    await toggle('skip-comments');
     expect(el('practice-settings').querySelector('[role="status"]').textContent).toBe(
       'Could not save practice settings in this browser.'
     );

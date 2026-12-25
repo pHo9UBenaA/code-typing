@@ -43,9 +43,8 @@ for (const [name, code, expected, mode] of [
     await openSettings(page);
     const skipComments = page.getByLabel('Skip comments', { exact: true });
     const skipSemicolons = page.getByLabel('Skip statement semicolons', { exact: true });
-    await skipComments.press('Space');
-    await skipSemicolons.press('Space');
-    await expect(skipSemicolons).toBeFocused();
+    await expect(skipComments).toBeChecked();
+    await expect(skipSemicolons).toBeChecked();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Practice settings' })).toBeFocused();
     await file.click();
@@ -68,10 +67,20 @@ for (const [name, code, expected, mode] of [
   });
 }
 
+async function disableSyntaxSkipping(page) {
+  await openSettings(page);
+  await page.getByLabel('Skip comments', { exact: true }).press('Space');
+  const semicolons = page.getByLabel('Skip statement semicolons', { exact: true });
+  await semicolons.press('Space');
+  await expect(semicolons).toBeFocused();
+  await page.keyboard.press('Escape');
+}
+
 test('settings changes leave current input and history alone until the next practice', async ({
   page,
 }) => {
   await page.goto('/?hl=en');
+  await disableSyntaxSkipping(page);
   await (await addFile(page, 'lesson.js', 'ab;')).click();
   await expect(page.locator('#entry')).toBeFocused();
   await page.keyboard.press('a');
@@ -97,6 +106,7 @@ test('next segment uses the new settings without returning to an earlier segment
   page,
 }) => {
   await page.goto('/?hl=en');
+  await disableSyntaxSkipping(page);
   const code = ['a;', ...Array(19).fill(''), 'b;'].join('\n');
   await (await addFile(page, 'segments.js', code)).click();
   await expect(page.locator('#entry')).toBeFocused();

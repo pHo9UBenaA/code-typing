@@ -49,7 +49,7 @@
   "Skip comments": "コメントを飛ばす",
   "Skip statement semicolons": "文末のセミコロンを飛ばす",
   "Skip comments and statement semicolons": "コメントと文末のセミコロンを飛ばす",
-  "Default mode": "通常モード",
+  "No syntax skipping": "コメント・セミコロンのスキップなし",
   "Practice again: {name}": "もう一度練習：{name}",
   "Analyzing syntax…": "構文を解析中…",
   "Nothing to type with these options. Change the options to continue.": "この設定では入力する文字がありません。設定を変更してください。",

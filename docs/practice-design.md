@@ -20,7 +20,7 @@ Automatically remember completed segments in this browser profile without a save
 
 ### Optional syntax targets
 
-Use **Practice settings** in the header to set what to skip. Both syntax options are initially off and are saved in this browser. Changes apply to the next practice in supported lessons without changing the active segment or earlier results.
+Use **Practice settings** in the header to set what to skip. Both syntax options are initially on and are saved in this browser. Changes apply to the next practice in supported lessons without changing the active segment or earlier results.
 
 | File extension (case-insensitive)       | Skip comments | Skip statement semicolons |
 | --------------------------------------- | ------------- | ------------------------- |

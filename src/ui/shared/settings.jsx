@@ -9,9 +9,10 @@ const languageNames = (feature) =>
     .filter((rules) => rules[feature])
     .map(({ name }) => name);
 const storageKey = 'code-typing:practice-mode';
+const defaultMode = modeKey({ comments: true, terminators: true });
 
 export function practiceSettings(view, redraw) {
-  let mode;
+  let mode = defaultMode;
   let saveFailed = false;
   function restore() {
     let saved;
@@ -20,7 +21,7 @@ export function practiceSettings(view, redraw) {
     } catch {
       return;
     }
-    const next = modeKey(modeOptions(saved));
+    const next = saved === null ? defaultMode : modeKey(modeOptions(saved));
     if (next === mode) return;
     mode = next;
     redraw();
@@ -38,8 +39,8 @@ export function practiceSettings(view, redraw) {
     set(change) {
       mode = modeKey({ ...modeOptions(mode), ...change });
       try {
-        if (mode) view.localStorage.setItem(storageKey, mode);
-        else view.localStorage.removeItem(storageKey);
+        // Removing the key would re-enable both skips on reload.
+        view.localStorage.setItem(storageKey, mode ?? '');
         saveFailed = false;
       } catch {
         saveFailed = true;
