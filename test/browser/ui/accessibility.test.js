@@ -26,9 +26,10 @@ it.each(['home', 'practice'])('keeps names and instructions for the %s controls'
   }
   const settings = document.getElementById('practice-settings');
   expect(settings.querySelector('legend').textContent).toBe('Practice settings');
-  expect(settings.querySelector('.settings-hint').textContent).toContain(
-    'next time you start practice'
-  );
+  const hint = settings.querySelector('.settings-hint').textContent;
+  expect(hint).toContain('next time you start practice');
+  expect(hint).toContain('Skip comments: JavaScript, TypeScript, Python, Quint.');
+  expect(hint).toContain('Skip statement semicolons: JavaScript, TypeScript.');
   if (page === 'home') {
     expect(document.getElementById('source-title').textContent).toBe('Add a lesson');
     expect(document.querySelector('#github-controls p').textContent).toContain(

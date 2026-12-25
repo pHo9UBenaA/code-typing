@@ -40,6 +40,7 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   await mount(request);
   await open(repo);
   expect(el('github-directory').hidden).toBe(false);
+  expect(el('github-location').textContent).toBe('octo/demo · 1111111');
   expect(el('github-entries').options[0].textContent).toBe('demo.html');
   el('github-select').focus();
   el('github-select').click();

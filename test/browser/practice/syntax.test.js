@@ -4,11 +4,12 @@ import core from 'web-tree-sitter/web-tree-sitter.wasm?url';
 import javascript from 'tree-sitter-javascript/tree-sitter-javascript.wasm?url';
 import typescript from 'tree-sitter-typescript/tree-sitter-typescript.wasm?url';
 import python from 'tree-sitter-python/tree-sitter-python.wasm?url';
+import quint from 'virtual:tree-sitter-quint.wasm?url';
 import { analyzeSource } from '../../../src/syntax/analyze.js';
 import { lessonLanguage } from '../../../src/syntax/languages.js';
 import { projectSegments } from '../../segments.js';
 
-const grammars = { javascript, typescript, python };
+const grammars = { javascript, typescript, python, quint };
 const analyze = (text, language) => analyzeSource(text, core, grammars[language], language);
 const target = (segments) => segments.map((segment) => segment.target).join('');
 
@@ -118,6 +119,13 @@ it('skips Python comments but retains docstrings, separators and hashes in strin
   expect(terminators).toEqual([]);
   expect(target(projectSegments(text, comments))).toBe('"""doc # string"""\nx="#"; y=2\n');
 });
+it('skips only Quint comments, preserving strings and optional declaration semicolons', async () => {
+  const text = '// 🐈\nmodule M { val s = "//;"; /* tail */ }';
+  const { comments, terminators } = await analyze(text, 'quint');
+  expect(comments.map(([start, end]) => text.slice(start, end))).toEqual(['// 🐈', '/* tail */']);
+  expect(terminators).toEqual([]);
+});
+
 it('does not guess around syntax errors', async () => {
   await expect(analyze('const = ; // ?', 'javascript')).rejects.toThrow();
 });
