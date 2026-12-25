@@ -1,6 +1,27 @@
 import { expect, it } from 'vitest';
-import { modeLabel } from '../../../src/practice/mode.js';
+import { modeKey, modeLabel, modeOptions } from '../../../src/practice/mode.js';
+import { applicableMode } from '../../../src/ui/practice/options.js';
 import { translator } from '../../../src/i18n/locale.js';
+
+it.each([
+  ['javascript', 'comments+terminators'],
+  ['typescript', 'comments+terminators'],
+  ['python', 'comments'],
+  ['quint', 'comments'],
+  [null, ''],
+])('keeps supported settings and stable history keys for %s', (language, supported) => {
+  for (const syntax of ['', 'comments', 'terminators', 'comments+terminators']) {
+    for (const enter of ['', 'skip-enter', 'enter-all']) {
+      for (const indent of ['', 'type-indent']) {
+        const preference = [syntax, enter, indent].filter(Boolean).join('+') || undefined;
+        const allowed = syntax.split('+').filter((part) => supported.split('+').includes(part));
+        const expected = [...allowed, enter, indent].filter(Boolean).join('+') || undefined;
+        expect(modeKey(modeOptions(preference))).toBe(preference);
+        expect(applicableMode(preference, language), preference).toBe(expected);
+      }
+    }
+  }
+});
 
 it.each([
   ['comments+skip-enter', 'Skip comments · Skip Enter'],
