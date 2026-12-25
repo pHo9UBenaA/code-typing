@@ -3,8 +3,10 @@ import { createGitHubImporter, parseGitHubLink, RateLimitError } from '../../dat
 import { SectionHeading } from '../shared/section-heading.jsx';
 import { GitHubTree, TreeWarning } from './github-tree.jsx';
 import { readSource } from '../../data/local-file.js';
+import { usePickerView } from './use-picker-view.js';
+import { useLayoutEffect, useMemo } from 'preact/hooks';
 
-export function createPicker({ document, page, register, refresh, redraw }) {
+export function createPicker({ document, page, register, refresh }) {
   const { language, t } = page;
   const openGitHub = createGitHubImporter();
   const picker = {
@@ -30,10 +32,10 @@ export function createPicker({ document, page, register, refresh, redraw }) {
     const controls = document.getElementById('github-controls');
     picker.busy = kind;
     picker.notice = '';
-    redraw();
+    picker.redraw();
     const timer = setTimeout(() => {
       picker.loading = true;
-      redraw();
+      picker.redraw();
     }, 700);
     try {
       await load();
@@ -43,19 +45,8 @@ export function createPicker({ document, page, register, refresh, redraw }) {
       clearTimeout(timer);
       picker.busy = null;
       picker.loading = false;
-      redraw();
-      if (
-        (controls.contains(focus) || focus?.id === 'source') &&
-        document.activeElement === document.body
-      ) {
-        const target =
-          focus.disabled || focus.hidden
-            ? document.querySelector(
-                '#github-directory input:enabled, #github-directory button[aria-expanded]'
-              )
-            : focus;
-        (target ?? document.getElementById('github-open')).focus({ preventScroll: true });
-      }
+      if (controls.contains(focus) || focus?.id === 'source') picker.restoreFocus = focus;
+      picker.redraw();
     }
   }
   async function saveOne(source) {
@@ -69,7 +60,7 @@ export function createPicker({ document, page, register, refresh, redraw }) {
     const files = [...picker.selected];
     if (files.length === 1) {
       await saveOne(await files[0].load());
-      picker.selected.clear();
+      picker.selected = new Set();
       return;
     }
     let created = 0;
@@ -77,7 +68,6 @@ export function createPicker({ document, page, register, refresh, redraw }) {
     try {
       for (const file of files) {
         if (await register(await file.load())) created++;
-        picker.selected.delete(file);
         processed++;
       }
       picker.notice = t('Lessons added: {created}. Already saved: {existing}.', {
@@ -92,7 +82,10 @@ export function createPicker({ document, page, register, refresh, redraw }) {
         count: processed,
       });
     } finally {
-      if (processed) await refresh();
+      if (processed) {
+        picker.selected = new Set(files.slice(processed));
+        await refresh();
+      }
     }
   }
   return Object.assign(picker, {
@@ -126,27 +119,30 @@ export function createPicker({ document, page, register, refresh, redraw }) {
     check(file, checked) {
       if (checked) picker.selected.add(file);
       else picker.selected.delete(file);
-      picker.notice = '';
-      redraw();
+      if (picker.notice) {
+        picker.notice = '';
+        picker.updateNotice();
+      }
+      picker.updateSelection();
     },
     async toggle(folder, expanded = !folder.expanded) {
       folder.expanded = expanded;
-      if (!folder.expanded || folder.children || folder.loading) return redraw();
+      if (!folder.expanded || folder.children || folder.loading) return folder.redraw();
       folder.loading = true;
       folder.error = '';
-      redraw();
+      folder.redraw();
       try {
         folder.children = await folder.load();
       } catch (error) {
         folder.error = message(error, 'Could not load this directory.');
       } finally {
         folder.loading = false;
-        redraw();
+        folder.redraw?.();
       }
     },
     dismiss() {
       picker.warning = false;
-      redraw();
+      picker.updateWarning();
       document.getElementById('github-open').focus({ preventScroll: true });
     },
     resetDirectory() {
@@ -157,12 +153,62 @@ export function createPicker({ document, page, register, refresh, redraw }) {
       picker.entries = [];
       picker.selected.clear();
       picker.notice = '';
-      redraw();
+      picker.redraw();
     },
   });
 }
 
+function Selection({ picker, t, busyLabel }) {
+  usePickerView(picker, 'updateSelection');
+  return (
+    <>
+      <span aria-live="polite">
+        {t('Files selected: {count}', { count: picker.selected.size })}
+      </span>
+      <button
+        type="button"
+        id="github-select"
+        disabled={!picker.selected.size}
+        aria-label={busyLabel}
+        onClick={picker.add}
+      >
+        {t('Add lessons')}
+      </button>
+    </>
+  );
+}
+
+function Notice({ picker }) {
+  usePickerView(picker, 'updateNotice');
+  return (
+    <p id="notice" role="status">
+      {picker.notice}
+    </p>
+  );
+}
+
 export function SourcePicker({ picker, t }) {
+  usePickerView(picker);
+  useLayoutEffect(() => {
+    const focus = picker.restoreFocus;
+    if (!focus) return;
+    picker.restoreFocus = null;
+    const document = focus.ownerDocument;
+    if (document.activeElement !== document.body) return;
+    const target =
+      focus.disabled || focus.hidden
+        ? document.querySelector(
+            '#github-directory input:enabled, #github-directory button[aria-expanded]'
+          )
+        : focus;
+    (target ?? document.getElementById('github-open')).focus({ preventScroll: true });
+  });
+  // Native checkboxes toggle themselves. Only a new listing or an import that
+  // clears selections needs to reconcile the entire visible tree.
+  const tree = useMemo(
+    () => <GitHubTree picker={picker} t={t} entries={picker.entries} selected={picker.selected} />,
+    [picker, t, picker.entries, picker.selected]
+  );
   const busyLabel = (kind) => (picker.loading && picker.busy === kind ? t('Loading…') : undefined);
   return (
     <section id="create" aria-labelledby="source-title">
@@ -225,23 +271,11 @@ export function SourcePicker({ picker, t }) {
         </p>
         {picker.warning && <TreeWarning picker={picker} t={t} />}
         <div id="github-directory" hidden={!picker.entries.length}>
-          <GitHubTree picker={picker} t={t} />
-          <span aria-live="polite">
-            {t('Files selected: {count}', { count: picker.selected.size })}
-          </span>
-          <button
-            id="github-select"
-            disabled={!picker.selected.size}
-            aria-label={busyLabel('select')}
-            onClick={picker.add}
-          >
-            {t('Add lessons')}
-          </button>
+          {tree}
+          <Selection picker={picker} t={t} busyLabel={busyLabel('select')} />
         </div>
       </fieldset>
-      <p id="notice" role="status">
-        {picker.notice}
-      </p>
+      <Notice picker={picker} />
     </section>
   );
 }

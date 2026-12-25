@@ -107,7 +107,7 @@ export function mountHome(document, search) {
   let removalNotice = '';
   let records;
   let historyNotice = '';
-  const picker = createPicker({ document, page, register, refresh, redraw });
+  const picker = createPicker({ document, page, register, refresh });
   function redraw() {
     const cards = libraryProgress([example, ...sources], records ?? []);
     render(

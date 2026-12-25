@@ -1,4 +1,5 @@
 import { loadPage } from './load-page.js';
+import { options } from 'preact';
 import { expect, it, vi } from 'vitest';
 import { mountHome } from '../../../src/ui/home/page.jsx';
 import { mountPractice } from '../../../src/ui/practice/page.jsx';
@@ -16,8 +17,73 @@ async function mount(request) {
 async function open(url) {
   el('github-url').value = url;
   el('github-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  await Promise.resolve();
   await vi.waitFor(() => expect(el('github-controls').disabled).toBe(false));
 }
+it('limits updates to the changed branch and the selection summary in a large tree', async () => {
+  const siblings = Array.from({ length: 1000 }, (_, i) => ({
+    path: `${i}.js`,
+    type: 'blob',
+    mode: '100644',
+    sha: tree,
+    size: 1,
+  }));
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json([{ sha: commit, commit: { tree: { sha: tree } } }]))
+    .mockResolvedValueOnce(
+      Response.json({
+        sha: tree,
+        truncated: false,
+        tree: [
+          ...siblings,
+          { path: 'src', type: 'tree', mode: '040000', sha: tree },
+          { ...siblings[0], path: 'src/main.js' },
+        ],
+      })
+    );
+  await mount(request);
+  const original = options.diffed;
+  const components = [];
+  const inputs = [];
+  options.diffed = (vnode) => {
+    original?.(vnode);
+    if (typeof vnode.type === 'function') components.push(vnode.type.name);
+    if (vnode.type === 'input') inputs.push(vnode);
+  };
+  try {
+    await open(repo);
+    expect(components).not.toContain('History');
+    expect(inputs.filter((input) => input.props.type === 'checkbox')).toHaveLength(1000);
+    components.length = inputs.length = 0;
+    const folder = el('github-directory').querySelector('button');
+    folder.click();
+    await Promise.resolve();
+    expect(components).toEqual(['GitHubTree', 'Folder']);
+    expect(inputs).toHaveLength(1);
+    components.length = inputs.length = 0;
+    el('github-directory').querySelector('label').click();
+    await Promise.resolve();
+    expect(components).toEqual(['Selection']);
+    expect(inputs).toHaveLength(0);
+    expect(el('github-select').disabled).toBe(false);
+    components.length = 0;
+    folder.click();
+    await Promise.resolve();
+    expect(components).toEqual(['Folder']);
+    expect(request).toHaveBeenCalledTimes(2);
+    request.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await open(repo);
+    expect(inputs.filter((input) => input.props.type === 'checkbox')).toHaveLength(0);
+    expect(el('notice').textContent).toContain('取得できませんでした');
+    el('github-directory').querySelector('label').click();
+    await Promise.resolve();
+    expect(el('notice').textContent).toBe('');
+  } finally {
+    options.diffed = original;
+  }
+});
+
 it('opens the selected pinned file, treats markup as text, and reopens its version from history', async () => {
   const text = '<img>';
   const sha = new Uint8Array(
@@ -44,6 +110,7 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   expect(el('github-directory').querySelector('label').textContent).toBe('demo.html');
   expect(el('github-select').disabled).toBe(true);
   el('github-directory').querySelector('label').click();
+  await Promise.resolve();
   el('github-select').focus();
   el('github-select').click();
   el('github-select').blur();
@@ -115,12 +182,14 @@ it('retains unprocessed selections after a partial batch and retries without dow
   const directory = el('github-directory');
   expect(directory.querySelector('input')).toBeNull();
   directory.querySelector('button').click();
+  await Promise.resolve();
   const files = [...directory.querySelectorAll('input')];
   expect(files).toHaveLength(3);
   for (const file of files) file.click();
   files[2].click();
   expect(files[2].checked).toBe(false);
   files[2].click();
+  await Promise.resolve();
   el('github-select').click();
   el('github-form').dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(4));
@@ -133,6 +202,7 @@ it('retains unprocessed selections after a partial batch and retries without dow
   expect(el('notice').textContent).toContain('src/b.js');
   expect(files.map((file) => file.checked)).toEqual([false, true, true]);
   el('github-select').click();
+  await Promise.resolve();
   await vi.waitFor(() => expect(el('github-controls').disabled).toBe(false));
   expect(el('notice').textContent).toContain('2 件追加');
   expect(files.every((file) => !file.checked)).toBe(true);
@@ -166,6 +236,7 @@ it('keeps the selected entry available for retry after a slow failure', async ()
   const folder = directory.querySelector('[aria-expanded]');
   expect(directory.querySelector('input')).toBeNull();
   folder.click();
+  await Promise.resolve();
   expect(directory.textContent).toContain('読み込み中…');
   expect(el('github-controls').disabled).toBe(false);
   pending.resolve(new Response(null, { status: 503 }));
@@ -237,6 +308,7 @@ it('editing the origin hides obsolete choices and a pending request does not rec
   expect(el('github-directory').hidden).toBe(false);
   el('github-url').value = repo;
   el('github-url').dispatchEvent(new Event('input'));
+  await Promise.resolve();
   expect(el('github-directory').hidden).toBe(true);
   el('github-open').focus();
   el('github-open').click();

@@ -1,6 +1,9 @@
 import { IconButton } from '../shared/icon-button.jsx';
+import { usePickerView } from './use-picker-view.js';
 
 export function TreeWarning({ picker, t }) {
+  usePickerView(picker, 'updateWarning');
+  if (!picker.warning) return null;
   return (
     <div class="tree-warning" role="status">
       <span aria-hidden="true">⚠︎</span>
@@ -17,6 +20,7 @@ export function TreeWarning({ picker, t }) {
 }
 
 function Folder({ folder, picker, t }) {
+  usePickerView(folder);
   const expanded = !!folder.expanded;
   return (
     <>
@@ -59,7 +63,7 @@ function Folder({ folder, picker, t }) {
   );
 }
 
-export function GitHubTree({ picker, t, entries = picker.entries }) {
+export function GitHubTree({ picker, t, entries, selected = picker.selected }) {
   return (
     <ul aria-label={entries === picker.entries ? t('Files and directories') : undefined}>
       {entries.map((entry) => (
@@ -70,7 +74,7 @@ export function GitHubTree({ picker, t, entries = picker.entries }) {
             <label class="tree-row">
               <input
                 type="checkbox"
-                checked={picker.selected.has(entry)}
+                checked={selected.has(entry)}
                 onChange={(e) => picker.check(entry, e.currentTarget.checked)}
               />
               <span class="tree-icon" aria-hidden="true" />

@@ -19,6 +19,7 @@ it('uses the URL language across file validation, practice, history and deletion
         configurable: true,
       });
       byId('source').dispatchEvent(new Event('change'));
+      await Promise.resolve();
       await vi.waitFor(() => expect(byId('source').disabled).toBe(false));
     };
     await select('');
