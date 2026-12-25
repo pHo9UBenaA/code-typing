@@ -1,12 +1,29 @@
 import { SourceError } from '../../practice/source.js';
 import { createGitHubImporter, parseGitHubLink, RateLimitError } from '../../data/github.js';
 import { SectionHeading } from '../shared/section-heading.jsx';
+import { GitHubTree, TreeWarning } from './github-tree.jsx';
 import { readSource } from '../../data/local-file.js';
 
-export function createPicker({ document, page, register, redraw }) {
+export function createPicker({ document, page, register, refresh, redraw }) {
   const { language, t } = page;
   const openGitHub = createGitHubImporter();
-  const picker = { busy: null, loading: false, entries: [], notice: '', location: '', parent: '' };
+  const picker = {
+    busy: null,
+    loading: false,
+    entries: [],
+    notice: '',
+    location: '',
+    parent: '',
+    selected: new Set(),
+  };
+  function message(error, fallback) {
+    return t(
+      error instanceof SourceError ? error.message : fallback,
+      error instanceof RateLimitError
+        ? { time: new Date(error.retryAt).toLocaleString(language) }
+        : {}
+    );
+  }
   async function select(kind, load) {
     if (picker.busy) return;
     const focus = document.activeElement;
@@ -21,12 +38,7 @@ export function createPicker({ document, page, register, redraw }) {
     try {
       await load();
     } catch (error) {
-      picker.notice = t(
-        error instanceof SourceError ? error.message : 'Could not open this file.',
-        error instanceof RateLimitError
-          ? { time: new Date(error.retryAt).toLocaleString(language) }
-          : {}
-      );
+      picker.notice = message(error, 'Could not open this file.');
     } finally {
       clearTimeout(timer);
       picker.busy = null;
@@ -36,9 +48,51 @@ export function createPicker({ document, page, register, redraw }) {
         (controls.contains(focus) || focus?.id === 'source') &&
         document.activeElement === document.body
       ) {
-        const target = focus.closest('[hidden]') ? document.getElementById('github-open') : focus;
-        target.focus({ preventScroll: true });
+        const target =
+          focus.disabled || focus.hidden
+            ? document.querySelector(
+                '#github-directory input:enabled, #github-directory button[aria-expanded]'
+              )
+            : focus;
+        (target ?? document.getElementById('github-open')).focus({ preventScroll: true });
       }
+    }
+  }
+  async function saveOne(source) {
+    const created = await register(source);
+    picker.notice = t(created ? 'Lesson saved: {name}' : 'Already in your lessons: {name}', {
+      name: source.name,
+    });
+    await refresh();
+  }
+  async function saveSelected() {
+    const files = [...picker.selected];
+    if (files.length === 1) {
+      await saveOne(await files[0].load());
+      picker.selected.clear();
+      return;
+    }
+    let created = 0;
+    let processed = 0;
+    try {
+      for (const file of files) {
+        if (await register(await file.load())) created++;
+        picker.selected.delete(file);
+        processed++;
+      }
+      picker.notice = t('Lessons added: {created}. Already saved: {existing}.', {
+        created,
+        existing: processed - created,
+      });
+    } catch (error) {
+      const reason = message(error, 'Could not open this file.');
+      picker.notice = t('Stopped at {path}. {reason} Files processed: {count}.', {
+        path: parseGitHubLink(files[processed].url).path.join('/'),
+        reason,
+        count: processed,
+      });
+    } finally {
+      if (processed) await refresh();
     }
   }
   return Object.assign(picker, {
@@ -48,27 +102,63 @@ export function createPicker({ document, page, register, redraw }) {
       input.value = '';
       if (file)
         return select('file', async () =>
-          register({ name: file.name, text: await readSource(file) })
+          saveOne({ name: file.name, text: await readSource(file) })
         );
     },
-    browse(kind, url) {
-      return select(kind, async () => {
+    browse(url, action = 'open') {
+      return select(action, async () => {
         const source = await openGitHub(url);
-        if (source.type === 'file') return register(source);
+        if (source.type === 'file') return saveOne(source);
         const { owner, repo, sha, path } = parseGitHubLink(source.permalink);
         picker.location = `${[owner, repo, ...path].join('/')} · ${sha.slice(0, 7)}`;
         picker.parent = path.length
           ? source.permalink.slice(0, source.permalink.lastIndexOf('/'))
           : '';
         picker.entries = source.entries;
+        picker.warning = source.lazy;
+        picker.selected.clear();
         if (!picker.entries.length) picker.notice = t('No selectable entries in this directory.');
       });
+    },
+    add() {
+      return select('select', saveSelected);
+    },
+    check(files, checked) {
+      for (const file of files) {
+        if (checked) picker.selected.add(file);
+        else picker.selected.delete(file);
+      }
+      picker.notice = '';
+      redraw();
+    },
+    async toggle(folder, expanded = !folder.expanded) {
+      folder.expanded = expanded;
+      if (!folder.expanded || folder.children || folder.loading) return redraw();
+      folder.loading = true;
+      folder.error = '';
+      redraw();
+      try {
+        folder.children = await folder.load();
+      } catch (error) {
+        folder.error = message(error, 'Could not load this directory.');
+      } finally {
+        folder.loading = false;
+        redraw();
+      }
+    },
+    dismiss() {
+      picker.warning = false;
+      redraw();
+      document.getElementById('github-open').focus({ preventScroll: true });
     },
     resetDirectory() {
       if (!picker.location) return;
       picker.location = '';
       picker.parent = '';
+      picker.warning = false;
       picker.entries = [];
+      picker.selected.clear();
+      picker.notice = '';
       redraw();
     },
   });
@@ -102,12 +192,12 @@ export function SourcePicker({ picker, t }) {
         aria-busy={picker.busy && picker.busy !== 'file' ? 'true' : undefined}
       >
         <legend>{t('Public GitHub source')}</legend>
-        <p>{t('Your browser contacts GitHub directly. Only the selected file is downloaded.')}</p>
+        <p>{t('Your browser contacts GitHub directly. Only selected files are downloaded.')}</p>
         <form
           id="github-form"
           onSubmit={(e) => {
             e.preventDefault();
-            picker.browse('open', e.currentTarget.querySelector('input').value);
+            picker.browse(e.currentTarget.querySelector('input').value);
           }}
         >
           <label for="github-url">{t('Repository URL or commit permalink')}</label>
@@ -126,35 +216,28 @@ export function SourcePicker({ picker, t }) {
         </form>
         <p id="github-location" hidden={!picker.location}>
           {picker.location}
+          <button
+            id="github-parent"
+            hidden={!picker.parent}
+            aria-label={busyLabel('parent')}
+            onClick={() => picker.browse(picker.parent, 'parent')}
+          >
+            {t('Parent directory')}
+          </button>
         </p>
-        <button
-          id="github-parent"
-          hidden={!picker.parent}
-          aria-label={busyLabel('parent')}
-          onClick={() => picker.browse('parent', picker.parent)}
-        >
-          {t('Parent directory')}
-        </button>
+        {picker.warning && <TreeWarning picker={picker} t={t} />}
         <div id="github-directory" hidden={!picker.entries.length}>
-          <label for="github-entries">{t('Files and directories')}</label>
-          <select id="github-entries">
-            {picker.entries.map((entry) => (
-              <option key={entry.url} value={entry.url}>
-                {entry.name}
-              </option>
-            ))}
-          </select>
+          <GitHubTree picker={picker} t={t} />
+          <span aria-live="polite">
+            {t('Files selected: {count}', { count: picker.selected.size })}
+          </span>
           <button
             id="github-select"
+            disabled={!picker.selected.size}
             aria-label={busyLabel('select')}
-            onClick={(e) =>
-              picker.browse(
-                'select',
-                e.currentTarget.ownerDocument.getElementById('github-entries').value
-              )
-            }
+            onClick={picker.add}
           >
-            {t('Open selection')}
+            {t('Add lessons')}
           </button>
         </div>
       </fieldset>

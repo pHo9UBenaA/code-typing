@@ -107,7 +107,7 @@ export function mountHome(document, search) {
   let removalNotice = '';
   let records;
   let historyNotice = '';
-  const picker = createPicker({ document, page, register, redraw });
+  const picker = createPicker({ document, page, register, refresh, redraw });
   function redraw() {
     const cards = libraryProgress([example, ...sources], records ?? []);
     render(
@@ -169,10 +169,7 @@ export function mountHome(document, search) {
       if (error instanceof SourceError) throw error;
       throw new SourceError('Could not save this lesson in this browser.');
     }
-    await refresh();
-    picker.notice = t(saved.created ? 'Lesson saved: {name}' : 'Already in your lessons: {name}', {
-      name: source.name,
-    });
+    return saved.created;
   }
   async function remove(source) {
     if (!confirm(t('Remove this lesson and its progress? Previous scores are kept.'))) return;

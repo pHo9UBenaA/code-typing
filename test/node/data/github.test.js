@@ -34,6 +34,10 @@ function fixture({
     [`/git/trees/${sub}`, { sha: sub, truncated, tree: [file] }],
     [`/contents/src/a%20b.js?ref=${commit}`, bytes],
   ]);
+  routes.set(`/git/trees/${root}?recursive=1`, {
+    ...routes.get(`/git/trees/${root}`),
+    tree: [...routes.get(`/git/trees/${root}`).tree, { ...file, path: 'src/a b.js' }],
+  });
   const request = vi.fn(async (url, options) => {
     expect(url.startsWith('https://api.github.com/repos/octo/demo/')).toBe(true);
     expect(options).toMatchObject({
@@ -59,12 +63,13 @@ it('pins the default tip and navigates trees without fetching unselected source'
   const { open, routes, request } = fixture();
   const directory = await open(repo);
   expect(directory).toMatchObject({ type: 'directory', permalink: `${repo}/tree/${commit}` });
-  expect(directory.entries).toEqual([{ name: 'src/', url: `${repo}/tree/${commit}/src` }]);
-  routes.delete('/commits?per_page=1');
-  const nested = await open(directory.entries[0].url);
-  expect(nested.entries).toEqual([{ name: 'a b.js', url: fileUrl }]);
+  expect(directory.entries).toMatchObject([
+    { name: 'src', children: [{ name: 'a b.js', url: fileUrl }] },
+  ]);
+  routes.clear();
+  routes.set(`/contents/src/a%20b.js?ref=${commit}`, Buffer.from('hello\r\n'));
   expect(request.mock.calls.some(([url]) => url.includes('/contents/'))).toBe(false);
-  expect(await open(fileUrl)).toMatchObject({
+  expect(await directory.entries[0].children[0].load()).toMatchObject({
     type: 'file',
     name: 'a b.js',
     text: 'hello\n',
@@ -72,10 +77,20 @@ it('pins the default tip and navigates trees without fetching unselected source'
   });
   expect(request.mock.calls.map(([url]) => url.split('/demo/')[1])).toEqual([
     'commits?per_page=1',
-    `git/trees/${root}`,
-    `git/trees/${sub}`,
+    `git/trees/${root}?recursive=1`,
     `contents/src/a%20b.js?ref=${commit}`,
   ]);
+});
+
+it('discards truncated recursive results and only trusts complete directory listings', async () => {
+  const { open, routes, file } = fixture();
+  routes.set(`/git/trees/${root}?recursive=1`, { sha: root, truncated: true, tree: [file] });
+  const directory = await open(repo);
+  expect(directory.lazy).toBe(true);
+  expect(directory.entries).toMatchObject([{ name: 'src', children: null }]);
+  expect(await directory.entries[0].load()).toMatchObject([{ url: fileUrl }]);
+  routes.get(`/git/trees/${root}`).truncated = true;
+  await expect(open(repo)).rejects.toThrow('complete, verifiable tree');
 });
 
 it.each(['link', 'submodule', 'missing'])(
@@ -189,19 +204,19 @@ it('lists zero-byte files but omits malformed entries without discarding valid s
     { size: -1 },
     { size: 0.5 },
   ];
-  routes.set(`/git/trees/${sub}`, {
+  routes.set(`/git/trees/${sub}?recursive=1`, {
     sha: sub,
     truncated: false,
     tree: [...invalid.map((change) => ({ ...file, ...change })), file],
   });
-  expect((await open(`${repo}/tree/${commit}/src`)).entries).toEqual([
+  expect((await open(`${repo}/tree/${commit}/src`)).entries).toMatchObject([
     { name: file.path, url: fileUrl },
   ]);
 });
 
 it('rejects an incomplete commit or mismatched tree without treating it as an empty directory', async () => {
   const { open, routes } = fixture();
-  routes.set(`/git/trees/${root}`, { sha: sub, truncated: false, tree: [] });
+  routes.set(`/git/trees/${root}?recursive=1`, { sha: sub, truncated: false, tree: [] });
   await expect(open(repo)).rejects.toThrow('complete, verifiable tree');
   for (const response of [
     [],

@@ -484,17 +484,90 @@ legend {
   gap: 0.25rem 0.5rem;
 }
 #github-location {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
   margin-block-start: 0.75rem;
   overflow-wrap: anywhere;
 }
 #github-directory {
   margin-block-start: 0.75rem;
+  align-items: center;
+  overflow-wrap: anywhere;
+  row-gap: 0.75rem;
 }
-#github-controls[aria-busy='true'] button[aria-label] {
+.tree-warning {
+  --warning: light-dark(#935900, #fabd2f);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  border: 0.0625rem solid var(--warning);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+}
+.tree-warning > span:first-child {
+  font-size: 1.4rem;
+  color: var(--warning);
+}
+#github-directory ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#github-directory > ul {
+  grid-column: 1/-1;
+  padding: 0.5rem;
+  border: var(--rule);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  max-block-size: 22rem;
+  overflow: auto;
+}
+.folder-row,
+#github-directory label,
+.folder-row button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2rem;
+}
+#github-directory label,
+.folder-row button {
+  cursor: pointer;
+}
+.folder-row button {
+  padding: 0;
+  border: 0;
+  text-align: start;
+  font-weight: 600;
+  background: transparent;
+}
+.folder-row:hover,
+#github-directory label:hover {
+  background: var(--bg);
+}
+#github-directory input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  accent-color: var(--accent);
+}
+.folder-content {
+  margin-inline-start: min(0.8rem, 4%);
+  padding-inline-start: min(0.8rem, 4%);
+  border-inline-start: var(--rule);
+}
+.folder-error {
+  color: var(--error);
+}
+#github-controls[aria-busy='true'] :is(#github-open, #github-select, #github-parent)[aria-label] {
   position: relative;
   color: transparent;
 }
-#github-controls[aria-busy='true'] button[aria-label]::after {
+#github-controls[aria-busy='true']
+  :is(#github-open, #github-select, #github-parent)[aria-label]::after {
   content: attr(aria-label);
   position: absolute;
   inset: 0;
@@ -502,8 +575,7 @@ legend {
   place-items: center;
   color: var(--ink);
 }
-#github-form label,
-#github-directory label {
+#github-form label {
   grid-column: 1/-1;
 }
 input[type='url'] {
@@ -562,7 +634,8 @@ select {
   #github-directory {
     grid-template-columns: minmax(0, 1fr);
   }
-  #github-controls button {
+  #github-open,
+  #github-select {
     justify-self: start;
   }
 }

@@ -128,8 +128,6 @@ function retryDeadline(headers, now) {
 
 export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
   let retryAt = 0;
-  // Keep only the current verified directory. The origin URL still resolves a fresh tip.
-  let children = new Map();
   async function request(url, accept = 'application/vnd.github+json') {
     if (retryAt > now()) throw new RateLimitError(retryAt);
     const response = await fetchResource(url, {
@@ -148,10 +146,11 @@ export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
     return response;
   }
   const json = async (url) => (await request(url)).json();
-  async function listing(api, tree) {
-    const data = await json(`${api}/git/trees/${tree}`);
-    if (data.sha !== tree || data.truncated !== false || !Array.isArray(data.tree))
-      throw new SourceError(invalidTree);
+  async function listing(api, tree, recursive = false) {
+    const data = await json(`${api}/git/trees/${tree}${recursive ? '?recursive=1' : ''}`);
+    if (data.sha !== tree || !Array.isArray(data.tree)) throw new SourceError(invalidTree);
+    if (recursive && data.truncated === true) return null;
+    if (data.truncated !== false) throw new SourceError(invalidTree);
     return data.tree;
   }
 
@@ -178,30 +177,65 @@ export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
 
   return async function open(input) {
     const link = parseGitHubLink(input);
-    const { sha, tree, entry } = children.get(input) ?? (await resolvePath(link));
+    const { sha, tree, entry } = await resolvePath(link);
     const encoded = link.path.map(encodeURIComponent).join('/');
-    const permalink = `${link.root}/${link.kind}/${sha}${encoded ? '/' + encoded : ''}`;
-    if (entry) {
-      if (entry.size > maxSourceBytes) throw new SourceError('Choose a file of 1 MiB or less.');
-      const raw = await request(
-        `${link.api}/contents/${encoded}?ref=${sha}`,
-        'application/vnd.github.raw+json'
-      );
-      return { type: 'file', name: entry.path, text: await verifiedText(raw, entry), permalink };
+    function file(path, blob) {
+      const url = `${link.root}/blob/${sha}/${path}`;
+      return {
+        name: blob.path,
+        url,
+        async load() {
+          if (blob.size > maxSourceBytes) throw new SourceError('Choose a file of 1 MiB or less.');
+          const raw = await request(
+            `${link.api}/contents/${path}?ref=${sha}`,
+            'application/vnd.github.raw+json'
+          );
+          return {
+            type: 'file',
+            name: blob.path,
+            text: await verifiedText(raw, blob),
+            permalink: url,
+          };
+        },
+      };
     }
-    const rows = await listing(link.api, tree);
-    const entries = [];
-    const verified = new Map();
-    const prefix = encoded ? `${encoded}/` : '';
-    for (const child of rows) {
-      const kind = entryKind(child);
-      if (!kind) continue;
-      const url = `${link.root}/${kind}/${sha}/${prefix}${encodeURIComponent(child.path)}`;
-      const directory = kind === 'tree';
-      entries.push({ name: child.path + (directory ? '/' : ''), url });
-      verified.set(url, directory ? { sha, tree: child.sha } : { sha, entry: child });
+    if (entry) return file(encoded, entry).load();
+
+    function buildTree(rows, prefix, lazy) {
+      const entries = [];
+      const folders = new Map([['', entries]]);
+      const nodes = [];
+      for (const row of rows) {
+        if (typeof row?.path !== 'string') continue;
+        const parts = lazy ? [row.path] : row.path.split('/');
+        const name = parts.pop();
+        const kind = entryKind({ ...row, path: name });
+        if (!kind || !parts.every(validName)) continue;
+        const path = prefix + [...parts, name].map(encodeURIComponent).join('/');
+        const parent = parts.join('/');
+        if (kind === 'blob') {
+          nodes.push({ parent, node: file(path, { ...row, path: name }) });
+        } else {
+          const children = lazy ? null : [];
+          if (!lazy) folders.set(row.path, children);
+          const node = { name, children };
+          if (lazy)
+            node.load = async () => buildTree(await listing(link.api, row.sha), `${path}/`, true);
+          nodes.push({ parent, node });
+        }
+      }
+      // Only attach descendants of verified folders, regardless of API row order.
+      for (const { parent, node } of nodes) folders.get(parent)?.push(node);
+      return entries;
     }
-    children = verified;
-    return { type: 'directory', permalink, entries };
+    const recursive = await listing(link.api, tree, true);
+    const lazy = recursive === null;
+    const entries = buildTree(
+      recursive ?? (await listing(link.api, tree)),
+      encoded ? `${encoded}/` : '',
+      lazy
+    );
+    const permalink = `${link.root}/tree/${sha}${encoded ? '/' + encoded : ''}`;
+    return { type: 'directory', permalink, entries, lazy };
   };
 }
