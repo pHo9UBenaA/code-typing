@@ -1,24 +1,30 @@
 import { expect, test } from '@playwright/test';
 
-test('odd rows keep the first column width and empty history has no delete action', async ({
+test('incomplete rows keep the same card width and empty history has no delete action', async ({
   page,
 }) => {
   await page.goto('/?hl=ja');
   const library = await page.locator('#library').boundingBox();
   const example = await page.locator('.lesson-card').boundingBox();
-  expect(example.width).toBeLessThan(library.width / 2);
-  for (const name of ['two.txt', 'three.txt']) {
+  expect(example.width).toBeLessThan(library.width / 3);
+  for (const name of ['two.txt', 'three.txt', 'four.txt']) {
     await page
       .locator('#source')
       .setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(name) });
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   }
-  const last = await page.locator('.lesson-card').last().boundingBox();
+  const cards = page.locator('.lesson-card');
+  expect((await cards.nth(2).boundingBox()).y).toBe(example.y);
+  const last = await cards.last().boundingBox();
   expect(last.width).toBe(example.width);
   expect(last.x).toBe(example.x);
   expect(last.y).toBeGreaterThan(example.y);
+  await page.setViewportSize({ width: 960, height: 844 });
+  const first = await cards.first().boundingBox();
+  expect((await cards.nth(1).boundingBox()).y).toBe(first.y);
+  expect((await cards.nth(2).boundingBox()).y).toBeGreaterThan(first.y);
   await page.setViewportSize({ width: 390, height: 844 });
-  expect((await page.locator('.lesson-card').last().boundingBox()).width).toBe(
+  expect((await cards.last().boundingBox()).width).toBe(
     (await page.locator('#library').boundingBox()).width
   );
   await expect(page.locator('#clear')).toBeHidden();
@@ -36,7 +42,7 @@ for (const language of ['ja', 'en']) {
     });
     const cards = page.locator('.lesson-card');
     await expect(cards).toHaveCount(2);
-    for (const width of [1024, 760, 390, 320]) {
+    for (const width of [1280, 1024, 760, 390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       const methods = page.locator('#create legend');
       await expect(methods).toHaveCount(2);
