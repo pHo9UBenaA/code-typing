@@ -1,4 +1,5 @@
 import { checkpointKey, defaultLimits, segmentCount, SourceError } from '../practice/source.js';
+import { parseGitHubLink } from './github.js';
 import { transact, transaction } from './indexeddb-history.js';
 
 export const example = {
@@ -74,8 +75,8 @@ function replaceRevision({ text, ...metadata }, confirmed) {
 
 function sourceIdentity({ name, text, permalink }) {
   if (!permalink) return ['local', name, text];
-  const [, owner, repo, , revision, ...path] = new URL(permalink).pathname.split('/');
-  return ['github', owner.toLowerCase(), repo.toLowerCase(), revision, ...path];
+  const { owner, repo, sha, encodedPath } = parseGitHubLink(permalink);
+  return ['github', owner.toLowerCase(), repo.toLowerCase(), sha, ...encodedPath];
 }
 
 export async function importSource(input, { enterLines, limits = defaultLimits } = {}) {

@@ -46,6 +46,8 @@ it('keeps source details separate from the practice link and the source picker',
 it.each([
   ['', 'bbbbbbb · octo/demo'],
   ['src utils', 'bbbbbbb · src utils · octo/demo'],
+  ['100%/a%20b', 'bbbbbbb · 100%/a%20b · octo/demo'],
+  ['1234567890123456789🐈', 'bbbbbbb · 1234567890123456789🐈 · octo/demo'],
   ['src/utils', 'bbbbbbb · src/utils · octo/demo'],
   ['12345678901234567890', 'bbbbbbb · 12345678901234567890 · octo/demo'],
   ['123456789012345678901', 'bbbbbbb · …3456789012345678901 · octo/demo'],

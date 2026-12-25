@@ -6,7 +6,7 @@ const invalidTree = 'GitHub did not return a complete, verifiable tree.';
 const notRegular = 'This path is not a verified regular file or directory.';
 const mismatch = 'The response does not match the pinned file.';
 
-function parseLink(input) {
+export function parseGitHubLink(input) {
   const match =
     /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)(?:\/([^?#]*))?(?:#L\d+(?:-L\d+)?)?$/i.exec(
       input.trim()
@@ -16,7 +16,8 @@ function parseLink(input) {
   if ([owner, repo].some((name) => /^\.{1,2}$/.test(name))) throw new SourceError(invalidLink);
   const root = `https://github.com/${owner}/${repo}`;
   const api = `https://api.github.com/repos/${owner}/${repo}`;
-  if (!rest) return { root, api, kind: 'tree', path: [] };
+  const repository = { owner, repo, root, api };
+  if (!rest) return { ...repository, kind: 'tree', path: [], encodedPath: [] };
   const [kind, sha, ...encoded] = rest.replace(/\/$/, '').split('/');
   if (
     !['tree', 'blob'].includes(kind) ||
@@ -31,13 +32,13 @@ function parseLink(input) {
     throw new SourceError(invalidLink);
   }
   if (!path.every(validName)) throw new SourceError(invalidLink);
-  return { root, api, kind, sha: sha.toLowerCase(), path };
+  return { ...repository, kind, sha: sha.toLowerCase(), path, encodedPath: encoded };
 }
 
 export function isPinnedGitHubFile(value) {
   if (typeof value !== 'string') return false;
   try {
-    const { root, kind, sha, path } = parseLink(value);
+    const { root, kind, sha, path } = parseGitHubLink(value);
     return (
       kind === 'blob' && value === `${root}/blob/${sha}/${path.map(encodeURIComponent).join('/')}`
     );
@@ -176,7 +177,7 @@ export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
   }
 
   return async function open(input) {
-    const link = parseLink(input);
+    const link = parseGitHubLink(input);
     const { sha, tree, entry } = children.get(input) ?? (await resolvePath(link));
     const encoded = link.path.map(encodeURIComponent).join('/');
     const permalink = `${link.root}/${link.kind}/${sha}${encoded ? '/' + encoded : ''}`;

@@ -1,5 +1,5 @@
 import { SourceError } from '../../practice/source.js';
-import { createGitHubImporter, RateLimitError } from '../../data/github.js';
+import { createGitHubImporter, parseGitHubLink, RateLimitError } from '../../data/github.js';
 import { SectionHeading } from '../shared/section-heading.jsx';
 import { readSource } from '../../data/local-file.js';
 
@@ -55,8 +55,8 @@ export function createPicker({ document, page, register, redraw }) {
       return select(kind, async () => {
         const source = await openGitHub(url);
         if (source.type === 'file') return register(source);
-        const [, owner, repo, , revision, ...path] = new URL(source.permalink).pathname.split('/');
-        picker.location = `${[owner, repo, ...path.map(decodeURIComponent)].join('/')} · ${revision.slice(0, 7)}`;
+        const { owner, repo, sha, path } = parseGitHubLink(source.permalink);
+        picker.location = `${[owner, repo, ...path].join('/')} · ${sha.slice(0, 7)}`;
         picker.parent = path.length
           ? source.permalink.slice(0, source.permalink.lastIndexOf('/'))
           : '';

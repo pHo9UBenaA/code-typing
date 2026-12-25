@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { expect, it, vi } from 'vitest';
 import { transact } from '../../../src/data/indexeddb-history.js';
-import { defaultLimits } from '../../../src/practice/source.js';
+import { checkpointKey, defaultLimits } from '../../../src/practice/source.js';
 import {
   registerSource,
   resetProgress,
@@ -180,6 +180,14 @@ it('rejects imports and resizes when the snapshot cannot be written', async () =
   );
   expect(await getSource(saved.id)).toEqual(saved);
   expect(await listSources()).toHaveLength(1);
+});
+
+it('preserves the encoded path in existing GitHub checkpoint identities', async () => {
+  const sha = 'a'.repeat(40);
+  const permalink = `https://github.com/Octo/Demo/blob/${sha}/a%20b/100%25.js`;
+  const saved = await registerSource({ name: '100%.js', text: 'x', permalink });
+  const identity = ['github', 'octo', 'demo', sha, 'a%20b', '100%25.js'];
+  expect(saved.id).toBe(await checkpointKey(JSON.stringify(identity)));
 });
 
 it('stores snapshots before practice and isolates files and revisions with identical text', async () => {
