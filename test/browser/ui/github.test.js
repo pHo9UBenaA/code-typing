@@ -51,7 +51,9 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   expect(el('github-directory').hidden).toBe(false);
   expect(el('notice').textContent).toBe('教材を保存しました：demo.html');
   const card = el('library').lastElementChild;
-  expect(card.querySelector('.lesson-details').textContent).toContain(commit);
+  expect(card.querySelector('.lesson-details p').textContent).toBe(
+    `リポジトリ: octo/demo\nパス: demo.html\nコミット: ${commit}`
+  );
   const hash = card.querySelector('a').hash;
   loadPage('lesson.html');
   await mountPractice(document, '?hl=ja', hash);

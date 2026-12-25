@@ -17,7 +17,11 @@ function sourceLabels(source, t) {
   return {
     title: source.name,
     origin: `${revision.slice(0, 7)} · ${parent ? `${parent} · ` : ''}${owner}/${repo}`,
-    detail: `${owner}/${repo}\n${parts.join('/')}\n${revision}`,
+    detail: [
+      t('Repo: {repo}', { repo: `${owner}/${repo}` }),
+      t('Path: {path}', { path: parts.join('/') }),
+      t('Commit: {commit}', { commit: revision }),
+    ].join('\n'),
   };
 }
 

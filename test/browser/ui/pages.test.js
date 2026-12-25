@@ -65,7 +65,9 @@ it.each([
     await mountHome(document, '');
     const card = el('library').lastElementChild;
     expect(card.querySelector('a span').textContent).toBe(origin);
-    expect(card.querySelector('[popover] p').textContent).toBe(`octo/demo\n${path}\n${revision}`);
+    expect(card.querySelector('[popover] p').textContent).toBe(
+      `Repo: octo/demo\nPath: ${path}\nCommit: ${revision}`
+    );
     expect(card.querySelector('[popover] button').textContent).toBe('Remove lesson');
   }
 );
