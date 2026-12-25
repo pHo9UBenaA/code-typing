@@ -19,13 +19,14 @@ it('shares completions across modes without counting hidden or previous segments
       }));
       records.push({ fileKey: 'a', revision: 'old', segment: 0 });
       const done = segments.map(({ sourceIndex }) => attempts.includes(sourceIndex));
-      const progress = fileProgress(records, 'a', segments, 'new');
+      const source = { id: 'a', revision: 'new' };
+      const progress = fileProgress(records, source, segments);
       expect(progress).toEqual({
         completed: done.filter(Boolean).length,
         firstUnfinished: done.indexOf(false),
       });
       const replayed = [...records.toReversed(), ...records];
-      expect(fileProgress(replayed, 'a', segments, 'new')).toEqual(progress);
+      expect(fileProgress(replayed, source, segments)).toEqual(progress);
     }),
     { numRuns: process.env.EXTENDED_TESTS === '1' ? 1000 : 100 }
   );
@@ -41,7 +42,7 @@ it('counts repeats in history but only once toward the matching file', () => {
     elapsed: 200,
   });
   const records = Object.freeze([row, row, { ...row, fileKey: 'other', segment: 1 }]);
-  expect(fileProgress(records, 'a', [{ sourceIndex: 0 }, { sourceIndex: 1 }])).toEqual({
+  expect(fileProgress(records, { id: 'a' }, [{ sourceIndex: 0 }, { sourceIndex: 1 }])).toEqual({
     completed: 1,
     firstUnfinished: 1,
   });

@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { modeLabel, modeOptions } from '../../practice/mode.js';
 import { lessonLanguage } from '../../syntax/languages.js';
 import { applicableMode, lessonOptions } from './options.js';
-import { completedSegments, fileProgress, wordsPerMinute } from '../../practice/progress.js';
+import { countsTowardProgress, fileProgress, wordsPerMinute } from '../../practice/progress.js';
 import { example, getSource, resetProgress, resizeSource } from '../../data/library.js';
 import { practiceSnapshot } from '../../data/indexeddb-history.js';
 import { resultQueue } from './result-queue.js';
@@ -68,7 +68,7 @@ export async function mountPractice(document, search, hash = '') {
     optionsNotice = '',
     storageNotice = '';
   const preferredMode = () => applicableMode(settings.readMode(), language);
-  const progress = () => fileProgress(records ?? [], source?.id, segments, source?.revision);
+  const progress = () => fileProgress(records ?? [], source, segments);
   function segmentLabel(segment, i) {
     return t('{part}/{total} · lines {first}–{last}', {
       part: i + 1,
@@ -314,7 +314,7 @@ export async function mountPractice(document, search, hash = '') {
       settings.setSegmentEditor({
         source,
         limits: source.limits,
-        hasProgress: () => completedSegments(records ?? [], source.id, source.revision).size > 0,
+        hasProgress: () => records?.some((row) => countsTowardProgress(row, source)),
         hasInput: () => phase === 'typing' && !!el('entry').value,
         onSave: (limits, confirmed) => applySource(resizeSource(source, limits, confirmed)),
         onReset: () => applySource(resetProgress(source)),

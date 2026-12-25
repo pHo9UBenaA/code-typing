@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { isPinnedGitHubFile } from '../../data/github.js';
 import { clearHistory, loadHistory } from '../../data/indexeddb-history.js';
-import { historyTotals, wordsPerMinute } from '../../practice/progress.js';
+import { countsTowardProgress, historyTotals, wordsPerMinute } from '../../practice/progress.js';
 import { mountPage, describe } from '../shared/page.jsx';
 import { example, importSource, listSources, forgetSource } from '../../data/library.js';
 import { modeLabel, modeOptions } from '../../practice/mode.js';
@@ -15,7 +15,7 @@ function libraryProgress(sources, records) {
   const cards = new Map(sources.map((source) => [source.id, { source, completed: new Set() }]));
   for (const record of records) {
     const card = cards.get(record.fileKey);
-    if (card && card.source.revision === record.revision) card.completed.add(record.segment);
+    if (card && countsTowardProgress(record, card.source)) card.completed.add(record.segment);
   }
   return cards;
 }

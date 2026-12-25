@@ -33,7 +33,7 @@ async function replay(trace) {
 
     const history = await loadHistory();
     current = await getSource(current.id);
-    const progress = fileProgress(history, current.id, [{ sourceIndex: 0 }], current.revision);
+    const progress = fileProgress(history, current, [{ sourceIndex: 0 }]);
     const status = pending?.revision === current.revision ? 'current' : 'stale';
     const context = `Step ${index}: ${event}`;
     expect(history, context).toEqual(expect.arrayContaining(saved));

@@ -1,13 +1,11 @@
-export function completedSegments(records, fileKey, revision) {
-  return new Set(
-    records
-      .filter((row) => row.fileKey === fileKey && row.revision === revision)
-      .map((row) => row.segment)
-  );
+export function countsTowardProgress(record, source) {
+  return record.fileKey === source.id && record.revision === source.revision;
 }
 
-export function fileProgress(records, fileKey, segments, revision) {
-  const completed = completedSegments(records, fileKey, revision);
+export function fileProgress(records, source, segments) {
+  const completed = new Set(
+    records.filter((row) => countsTowardProgress(row, source)).map((row) => row.segment)
+  );
   const done = segments.map(({ sourceIndex }) => completed.has(sourceIndex));
   return {
     completed: done.filter(Boolean).length,

@@ -72,16 +72,17 @@ it.each([
 
 it('names a local source and excludes other files and repeated attempts from card progress', async () => {
   const { id, revision } = await registerSource({ name: 'index.js', text: 'x\n'.repeat(40) + 'x' });
-  for (const [key, fileKey, segment] of [
+  for (const [key, fileKey, segment, savedRevision = revision] of [
     ['a', id, 0],
     ['b', id, 1],
     ['c', id, 1],
     ['d', 'other', 2],
+    ['e', id, 2, 'previous'],
   ]) {
     await saveResult({
       id: key,
       fileKey,
-      revision,
+      revision: savedRevision,
       segment,
       date: 0,
       elapsed: 100,
@@ -98,7 +99,7 @@ it('names a local source and excludes other files and repeated attempts from car
   expect(card.querySelector('a small').textContent).toBe('Whole lesson: 2 / 3 complete');
   expect(el('history').querySelector('a').textContent).toContain('index.js');
   expect(el('history').querySelector('a').hash).toBe(`#${id}`);
-  expect(el('totals').textContent).toMatch(/^Lessons: 4/);
+  expect(el('totals').textContent).toMatch(/^Lessons: 5/);
 });
 
 it('links to a real lesson document and keeps input on the code surface', async () => {
