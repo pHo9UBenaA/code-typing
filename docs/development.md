@@ -77,7 +77,7 @@ The formal and extended commands download a checksum-pinned Quint binary on firs
 
 ### Input performance
 
-Run `pnpm run bench` twice to compare insertions against the preceding local run. Remove `.tools/bench/` to reset the baseline. CI compares against the latest compatible cached results when available. Timing differences are reported, not gated.
+Run `pnpm run bench` twice to compare insertions against the preceding local run. Remove `.cache/bench/` to reset the baseline. CI compares against the latest compatible cached results when available. Timing differences are reported, not gated.
 
 ### Git integration
 

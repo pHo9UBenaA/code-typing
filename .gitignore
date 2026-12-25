@@ -9,6 +9,7 @@ playwright-report/
 .pnpm-store/
 .mutator/
 .tools/
+.cache/
 
 *.log
 .DS_Store
