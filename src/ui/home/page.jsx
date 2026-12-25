@@ -78,7 +78,7 @@ function History({ records, cards, page, notice, onClear }) {
             </li>
           ))}
       </ol>
-      <button id="clear" hidden={!records.length} onClick={onClear}>
+      <button type="button" id="clear" hidden={!records.length} onClick={onClear}>
         {t('Clear local history')}
       </button>
     </section>

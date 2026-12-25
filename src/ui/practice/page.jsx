@@ -11,12 +11,13 @@ import { describe, mountPage } from '../shared/page.jsx';
 import { PracticeSurface } from './surface.jsx';
 import { SegmentPicker } from './segment-picker.jsx';
 
+const saveMessages = {
+  saving: 'Saving…',
+  saved: 'Saved in this browser.',
+  failed: 'Not saved. Local history was not updated.',
+};
+
 function Outcome({ t, result, visible, status, last, onNext, onFinish }) {
-  const messages = {
-    saving: 'Saving…',
-    saved: 'Saved in this browser.',
-    failed: 'Not saved. Local history was not updated.',
-  };
   return (
     <section id="outcome" tabindex="-1" aria-labelledby="result-title" hidden={!visible}>
       <h2 id="result-title">{t('Segment complete')}</h2>
@@ -26,13 +27,13 @@ function Outcome({ t, result, visible, status, last, onNext, onFinish }) {
       <p class="muted">{t('Five completed characters count as one word.')}</p>
       <p id="metrics">{result && describe(result, t)}</p>
       <p id="saved" role="status">
-        {status && t(messages[status])}
+        {status && t(saveMessages[status])}
       </p>
       <div class="result-actions">
-        <button id="next" hidden={last} onClick={onNext}>
+        <button type="button" id="next" hidden={last} onClick={onNext}>
           {t('Next segment')}
         </button>
-        <button id="finish" onClick={onFinish}>
+        <button type="button" id="finish" onClick={onFinish}>
           {t('Choose a segment')}
         </button>
       </div>
@@ -128,10 +129,16 @@ export async function mountPractice(document, search, hash = '') {
                 }}
               />
             )}
-            <button id="start" disabled={!segments.length} onClick={() => start(index)}>
+            <button
+              type="button"
+              id="start"
+              disabled={!segments.length}
+              onClick={() => start(index)}
+            >
               {t('Start segment')}
             </button>
             <button
+              type="button"
               id="resume"
               hidden={!completed || firstUnfinished === -1}
               onClick={() => start(firstUnfinished)}
@@ -164,6 +171,7 @@ export async function mountPractice(document, search, hash = '') {
               })}
             </p>
             <button
+              type="button"
               id="retry"
               hidden={!pending.length || saving}
               onClick={() => queue.retry(generation ?? 0)}

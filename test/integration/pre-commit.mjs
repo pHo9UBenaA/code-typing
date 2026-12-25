@@ -14,6 +14,7 @@ function stagedCommitFixture(t) {
     '.githooks',
     '.gitignore',
     '.oxfmtrc.json',
+    'oxlint.config.mts',
     'package.json',
     'patches',
     'pnpm-lock.yaml',
@@ -50,14 +51,14 @@ function stagedCommitFixture(t) {
 
 const fixed = 'export const example = 1;\n';
 
-async function rejectUnstagedFix(t, staged, diagnostic) {
+async function rejectUnstagedFix(t, staged, ...diagnostics) {
   const { source, git, commit } = stagedCommitFixture(t);
   writeFileSync(source, staged);
   git('add', '.');
   writeFileSync(source, fixed);
   const { status, output } = await commit();
   assert.equal(status, 1, output);
-  assert.ok(output.includes(diagnostic), output);
+  for (const message of diagnostics) assert.ok(output.includes(message), output);
   assert.equal(git('show', ':example.ts'), staged);
   assert.equal(readFileSync(source, 'utf8'), fixed);
   return { git, commit };
@@ -65,8 +66,21 @@ async function rejectUnstagedFix(t, staged, diagnostic) {
 
 test('git commit checks the index, not unstaged fixes', { concurrency: true }, async (t) => {
   await Promise.all([
-    t.test('rejects a staged lint violation', (caseTest) =>
-      rejectUnstagedFix(caseTest, `const unused = 1;\n${fixed}`, 'no-unused-vars')
+    t.test('checks staged Preact hooks alongside the default lint rules', (caseTest) =>
+      rejectUnstagedFix(
+        caseTest,
+        `import { useState } from 'preact/hooks';
+
+const unused = 1;
+export function useRows(rows: string[]) {
+  if (rows.length) return useState(rows.map(String));
+  return null;
+}
+${fixed}`,
+        'no-unused-vars',
+        'rules-of-hooks',
+        'rerender-lazy-state-init'
+      )
     ),
     t.test('rejects a failing staged test, then commits the staged repair', async (caseTest) => {
       const { git, commit } = await rejectUnstagedFix(

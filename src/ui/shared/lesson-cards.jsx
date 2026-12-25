@@ -37,7 +37,9 @@ export function LessonDetails({ source, t, onDelete, onToggle }) {
         <strong>{title}</strong>
         <p>{detail}</p>
         {onDelete && source.id !== example.id && (
-          <button onClick={() => onDelete(source)}>{t('Remove lesson')}</button>
+          <button type="button" onClick={() => onDelete(source)}>
+            {t('Remove lesson')}
+          </button>
         )}
       </div>
     </>

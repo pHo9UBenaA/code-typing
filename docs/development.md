@@ -41,7 +41,9 @@ The command runs `pnpm audit` and an OSV audit. The OSV check sends locked packa
 
 ## Where to add code
 
-Put page-specific Preact components in `src/ui/home/` or `src/ui/practice/`, and shared controls in `src/ui/shared/`. In the practice surface, the native input adapter owns the textarea value and character highlighting; do not also render those from JSX. When upgrading `oxlint-plugin-react-doctor`, enable any new Preact-specific rules in `.oxlintrc.json`.
+Put page-specific Preact components in `src/ui/home/` or `src/ui/practice/`, and shared controls in `src/ui/shared/`. In the practice surface, the native input adapter owns the textarea value and character highlighting; do not also render those from JSX.
+
+`oxlint.config.mts` selects per-file checks from the installed React Doctor registry, including opt-in rules for JSX, hooks, accessibility, security and performance. It keeps Preact's native DOM conventions and excludes project scans that require the React Doctor CLI. After an upgrade, review `pnpm exec oxlint --print-config`, run `pnpm run ci` and `pnpm run test:hook`, and verify any new findings against Preact before adding exceptions. The GitHub picker browser test measures actual updates; linting alone cannot count renders.
 
 Put file, storage, and network access in `src/data/`; these modules must not depend on the UI. Keep typing and scoring rules in `src/practice/`, independent of both. Tests follow the same boundaries under `test/`. See [Practice state and storage](practice-state.md) for ownership, transaction boundaries and the failure cases to exercise.
 

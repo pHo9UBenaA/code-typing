@@ -67,6 +67,7 @@ export function Settings({ settings, t }) {
         id="settings"
         popovertarget="practice-settings"
         label={title}
+        // oxlint-disable-next-line react-doctor/no-danger -- The icon is a static SVG import bundled at build time.
         dangerouslySetInnerHTML={{ __html: gear }}
       />
       <div id="practice-settings" class="anchored-panel settings-panel" popover="auto">

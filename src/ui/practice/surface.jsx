@@ -109,6 +109,7 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
       <div id="practice-actions" hidden={finished}>
         <p id="hint" ref={hint} role="status" />
         <button
+          type="button"
           id="tab"
           hidden={!segment?.target.includes('\t')}
           onClick={() => {
@@ -118,7 +119,7 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
         >
           {t('Insert literal tab')}
         </button>
-        <button id="stop" onClick={onStop}>
+        <button type="button" id="stop" onClick={onStop}>
           {t('Stop')}
         </button>
       </div>

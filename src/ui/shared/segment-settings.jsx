@@ -93,7 +93,9 @@ export function SegmentSettings({ source, limits, onSave, onReset, hasProgress, 
             {t('Saving resets progress for this lesson. Previous scores are kept.')}
           </p>
         )}
-        <button disabled={!valid || !changed || saving}>{t('Save segment size')}</button>
+        <button type="submit" disabled={!valid || !changed || saving}>
+          {t('Save segment size')}
+        </button>
         {onReset && !changed && (
           <button type="button" onClick={() => save(onReset, true)}>
             {t('Reset lesson progress')}

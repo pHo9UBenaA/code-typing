@@ -37,6 +37,7 @@ export function mountPage(document, search, title) {
             drawHeader();
             page.onThemeChange?.();
           }}
+          // oxlint-disable-next-line react-doctor/no-danger -- Both icons are static SVG imports bundled at build time.
           dangerouslySetInnerHTML={{ __html: dark ? sun : moon }}
         />
       </>,

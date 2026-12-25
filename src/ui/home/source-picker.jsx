@@ -67,6 +67,7 @@ export function createPicker({ document, page, register, refresh }) {
     let processed = 0;
     try {
       for (const file of files) {
+        // oxlint-disable-next-line react-doctor/async-await-in-loop -- Stop at the first failed import without fetching later files.
         if (await register(await file.load())) created++;
         processed++;
       }
@@ -205,9 +206,10 @@ export function SourcePicker({ picker, t }) {
   });
   // Native checkboxes toggle themselves. Only a new listing or an import that
   // clears selections needs to reconcile the entire visible tree.
+  const { entries, selected } = picker;
   const tree = useMemo(
-    () => <GitHubTree picker={picker} t={t} entries={picker.entries} selected={picker.selected} />,
-    [picker, t, picker.entries, picker.selected]
+    () => <GitHubTree picker={picker} t={t} entries={entries} selected={selected} />,
+    [picker, t, entries, selected]
   );
   const busyLabel = (kind) => (picker.loading && picker.busy === kind ? t('Loading…') : undefined);
   return (
@@ -254,13 +256,14 @@ export function SourcePicker({ picker, t }) {
             spellcheck="false"
             onInput={picker.resetDirectory}
           />
-          <button id="github-open" aria-label={busyLabel('open')}>
+          <button type="submit" id="github-open" aria-label={busyLabel('open')}>
             {t('Open GitHub URL')}
           </button>
         </form>
         <p id="github-location" hidden={!picker.location}>
           {picker.location}
           <button
+            type="button"
             id="github-parent"
             hidden={!picker.parent}
             aria-label={busyLabel('parent')}
