@@ -332,7 +332,7 @@ p {
   min-width: 0;
   height: 100%;
   display: grid;
-  align-content: start;
+  grid-template-rows: auto 1fr auto;
   gap: 0.125rem;
   padding: 0.75rem;
   color: var(--ink);

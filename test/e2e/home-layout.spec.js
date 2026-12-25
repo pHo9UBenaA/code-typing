@@ -49,8 +49,12 @@ for (const language of ['ja', 'en']) {
       const edge = (await page.locator('#source-title').boundingBox()).x;
       for (const method of await methods.all()) expect((await method.boundingBox()).x).toBe(edge);
       const titles = page.locator('.lesson-card a strong');
-      if (width === 1024) {
+      if (width >= 760) {
         expect((await titles.first().boundingBox()).y).toBe((await titles.last().boundingBox()).y);
+        const progress = cards.locator('small');
+        const first = await progress.first().boundingBox();
+        const last = await progress.last().boundingBox();
+        expect(first.y + first.height).toBe(last.y + last.height);
       }
       for (const progress of await cards.locator('small').all()) {
         expect(await progress.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
