@@ -1,28 +1,44 @@
 import { render } from 'preact';
-import { languageFromQuery, translator } from '../../i18n/locale.js';
-import { Settings, practiceSettings } from './settings.jsx';
-import { IconButton } from './icon-button.jsx';
+import { languageFromQuery, translator, type Language, type Translate } from '../../i18n/locale.ts';
+import { Settings, practiceSettings, type PracticeSettings } from './settings.tsx';
+import { IconButton } from './icon-button.tsx';
+import type { Metrics } from '../../practice/progress.ts';
 
-export function mountPage(document, search, title) {
+export type Page = {
+  main: HTMLElement;
+  view: Window;
+  language: Language;
+  t: Translate;
+  settings: PracticeSettings;
+  pageHref: (path: string, hash?: string) => string;
+  onThemeChange?: () => void;
+};
+
+export function mountPage(document: Document, search: string, title: string) {
   const language = languageFromQuery(search);
   const t = translator(language);
   document.documentElement.lang = language;
   document.title = t(title);
   const view = document.defaultView;
+  const main = document.querySelector('main');
+  if (!view || !main) throw new Error('Missing page context');
   const prefersDark = view.matchMedia('(prefers-color-scheme: dark)');
   const initial = new URLSearchParams(search).get('theme');
-  let selected = ['light', 'dark'].includes(initial) ? initial : null;
+  let selected = initial === 'light' || initial === 'dark' ? initial : null;
   const settings = practiceSettings(view, drawHeader);
-  function pageHref(path, hash = '') {
+  function pageHref(path: string, hash = '') {
     const params = new URLSearchParams({ hl: language });
     if (selected) params.set('theme', selected);
     return `${path}?${params}${hash}`;
   }
-  const page = { language, t, settings, pageHref };
+  const page: Page = { language, t, settings, pageHref, main, view };
   function drawHeader() {
     const dark = selected ? selected === 'dark' : prefersDark.matches;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.getElementById('home-link').setAttribute('href', pageHref('./index.html'));
+    const controls = document.querySelector('.header-controls');
+    const home = document.getElementById('home-link');
+    if (!controls || !home) throw new Error('Missing page header');
+    home.setAttribute('href', pageHref('./index.html'));
     const label = t(dark ? 'Switch to light mode' : 'Switch to dark mode');
     render(
       <>
@@ -38,7 +54,7 @@ export function mountPage(document, search, title) {
           icon={dark ? 'sun' : 'moon'}
         />
       </>,
-      document.querySelector('.header-controls')
+      controls
     );
   }
   prefersDark.onchange = drawHeader;
@@ -47,7 +63,7 @@ export function mountPage(document, search, title) {
   return page;
 }
 
-export function describe(record, t) {
+export function describe(record: Metrics, t: Translate) {
   return t('Inputs: {inputs} · Mistakes: {mistakes} · Corrections: {corrections} · {seconds} s', {
     ...record,
     seconds: (record.elapsed / 1000).toFixed(1),

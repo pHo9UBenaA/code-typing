@@ -1,7 +1,17 @@
-import { sourceLayout, sourceLines } from './source.js';
+import { sourceLayout, sourceLines, type LayoutOptions } from './source.ts';
+
+export type SegmentRange = {
+  sourceIndex: number;
+  start: number;
+  end: number;
+  firstLine: number;
+  lastLine: number;
+};
+export type Segment = ReturnType<typeof openSegment>;
+export type SyntaxRange = readonly [number, number];
 
 // Keep Enter after a line with code, not after a line containing only omitted syntax.
-function markSkippedText(text, ranges) {
+function markSkippedText(text: string, ranges: readonly SyntaxRange[]) {
   const skipped = new Uint8Array(text.length);
   for (const [from, to] of ranges) skipped.fill(1, from, to);
   if (!ranges.length) return skipped;
@@ -13,7 +23,7 @@ function markSkippedText(text, ranges) {
     let first = end,
       last = start - 1;
     for (let i = start; i < end; i++) {
-      if (!skipped[i] && !' \t\n'.includes(text[i])) {
+      if (!skipped[i] && !' \t\n'.includes(text.charAt(i))) {
         first = Math.min(first, i);
         last = i;
       }
@@ -30,7 +40,7 @@ function markSkippedText(text, ranges) {
   return skipped;
 }
 
-function openSegment(text, skipped, { start, end }) {
+function openSegment(text: string, skipped: Uint8Array, { start, end }: Readonly<SegmentRange>) {
   const runs = [];
   let offset = start;
   while (offset < end) {
@@ -46,17 +56,22 @@ function openSegment(text, skipped, { start, end }) {
 }
 
 // Keep offsets rather than a second copy of every line, display run and target.
-export function planSegments(text, syntaxRanges, options = {}) {
+export function planSegments(
+  text: string,
+  syntaxRanges: readonly SyntaxRange[],
+  options: LayoutOptions = {}
+) {
   const { enterLines = 'code' } = options;
   const skipped = markSkippedText(text, syntaxRanges);
   if (enterLines !== 'code') {
     for (const newline of text.matchAll(/\n/g))
       skipped[newline.index] = Number(enterLines === 'none');
   }
-  const ranges = [];
+  const ranges: SegmentRange[] = [];
   for (const part of sourceLayout(text, options)) {
     skipped.fill(1, part.start, part.bodyStart);
-    if (part.first) {
+    const range = ranges.at(-1);
+    if (part.first || !range) {
       ranges.push({
         sourceIndex: ranges.length,
         start: part.start,
@@ -65,7 +80,6 @@ export function planSegments(text, syntaxRanges, options = {}) {
         lastLine: part.number,
       });
     } else {
-      const range = ranges.at(-1);
       range.end = part.end;
       range.lastLine = part.number;
     }
@@ -73,6 +87,6 @@ export function planSegments(text, syntaxRanges, options = {}) {
   return {
     ranges,
     segments: ranges.filter(({ start, end }) => skipped.subarray(start, end).includes(0)),
-    open: (range) => openSegment(text, skipped, range),
+    open: (range: Readonly<SegmentRange>) => openSegment(text, skipped, range),
   };
 }

@@ -1,4 +1,31 @@
-import { decodeSource, maxSourceBytes, SourceError } from '../practice/source.js';
+import { decodeSource, maxSourceBytes, SourceError } from '../practice/source.ts';
+
+type Repository = {
+  owner: string;
+  repo: string;
+  root: string;
+  api: string;
+  path: string[];
+  encodedPath: string[];
+};
+type Link = Repository & ({ kind: 'tree'; sha?: string } | { kind: 'blob'; sha: string });
+type GitBlob = { type: 'blob'; path: string; sha: string; size: number };
+type GitTree = { type: 'tree'; path: string; sha: string };
+export type GitHubFile = {
+  name: string;
+  url: string;
+  load: () => Promise<{ type: 'file'; name: string; text: string; permalink: string }>;
+};
+export type GitHubFolder = {
+  name: string;
+  children: GitHubEntry[] | null;
+  load?: () => Promise<GitHubEntry[]>;
+};
+export type GitHubEntry = GitHubFile | GitHubFolder;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
 const fullSha = /^[a-f\d]{40}$/i;
 const invalidLink = 'Enter a public GitHub repository URL or a full commit permalink.';
@@ -6,21 +33,23 @@ const invalidTree = 'GitHub did not return a complete, verifiable tree.';
 const notRegular = 'This path is not a verified regular file or directory.';
 const mismatch = 'The response does not match the pinned file.';
 
-export function parseGitHubLink(input) {
+export function parseGitHubLink(input: string): Link {
   const match =
     /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)(?:\/([^?#]*))?(?:#L\d+(?:-L\d+)?)?$/i.exec(
       input.trim()
     );
   if (!match) throw new SourceError(invalidLink);
   const [, owner, repo, rest = ''] = match;
-  if ([owner, repo].some((name) => /^\.{1,2}$/.test(name))) throw new SourceError(invalidLink);
+  if (!owner || !repo || [owner, repo].some((name) => /^\.{1,2}$/.test(name)))
+    throw new SourceError(invalidLink);
   const root = `https://github.com/${owner}/${repo}`;
   const api = `https://api.github.com/repos/${owner}/${repo}`;
   const repository = { owner, repo, root, api };
   if (!rest) return { ...repository, kind: 'tree', path: [], encodedPath: [] };
   const [kind, sha, ...encoded] = rest.replace(/\/$/, '').split('/');
   if (
-    !['tree', 'blob'].includes(kind) ||
+    (kind !== 'tree' && kind !== 'blob') ||
+    !sha ||
     !fullSha.test(sha) ||
     (kind === 'blob' && !encoded.length)
   )
@@ -35,7 +64,7 @@ export function parseGitHubLink(input) {
   return { ...repository, kind, sha: sha.toLowerCase(), path, encodedPath: encoded };
 }
 
-export function isPinnedGitHubFile(value) {
+export function isPinnedGitHubFile(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   try {
     const { root, kind, sha, path } = parseGitHubLink(value);
@@ -47,7 +76,7 @@ export function isPinnedGitHubFile(value) {
   }
 }
 
-function validName(name) {
+function validName(name: unknown): name is string {
   return (
     typeof name === 'string' &&
     name.length > 0 &&
@@ -58,27 +87,36 @@ function validName(name) {
 }
 
 const names = new Intl.Collator('en', { numeric: true });
-function compareEntries(a, b) {
-  const aFile = a.children === undefined;
-  const bFile = b.children === undefined;
+function compareEntries(a: GitHubEntry, b: GitHubEntry) {
+  const aFile = 'url' in a;
+  const bFile = 'url' in b;
   if (aFile !== bFile) return aFile ? 1 : -1;
   return names.compare(a.name, b.name);
 }
 
-function entryKind(entry) {
-  if (!validName(entry.path) || !fullSha.test(entry.sha)) return null;
-  if (entry.type === 'tree' && entry.mode === '040000') return 'tree';
+function verifiedEntry(entry: unknown, name: unknown): GitBlob | GitTree | null {
+  if (
+    !isRecord(entry) ||
+    !validName(name) ||
+    typeof entry.sha !== 'string' ||
+    !fullSha.test(entry.sha)
+  )
+    return null;
+  if (entry.type === 'tree' && entry.mode === '040000')
+    return { type: 'tree', path: name, sha: entry.sha };
   if (
     entry.type === 'blob' &&
-    ['100644', '100755'].includes(entry.mode) &&
+    (entry.mode === '100644' || entry.mode === '100755') &&
+    typeof entry.size === 'number' &&
     Number.isSafeInteger(entry.size) &&
     entry.size >= 0
   )
-    return 'blob';
+    return { type: 'blob', path: name, sha: entry.sha, size: entry.size };
   return null;
 }
 
-async function verifiedText(response, entry) {
+async function verifiedText(response: Response, entry: GitBlob) {
+  if (!response.body) throw new SourceError(mismatch);
   const reader = response.body.getReader();
   const bytes = new Uint8Array(entry.size);
   let offset = 0;
@@ -105,7 +143,7 @@ async function verifiedText(response, entry) {
   return text;
 }
 
-async function isRateLimited(response) {
+async function isRateLimited(response: Response) {
   if (response.status === 429) return true;
   if (response.status !== 403) return false;
   if (response.headers.has('retry-after') || response.headers.get('x-ratelimit-remaining') === '0')
@@ -115,14 +153,15 @@ async function isRateLimited(response) {
 }
 
 export class RateLimitError extends SourceError {
-  constructor(retryAt) {
+  readonly retryAt: number;
+  constructor(retryAt: number) {
     super('GitHub rate limit reached. Try again after {time}.');
     this.retryAt = retryAt;
   }
 }
 
-function retryDeadline(headers, now) {
-  const retry = headers.get('retry-after');
+function retryDeadline(headers: Headers, now: number) {
+  const retry = headers.get('retry-after') ?? '';
   const deadline = /^\d+$/.test(retry) ? now + Number(retry) * 1000 : Date.parse(retry);
   const reset =
     headers.get('x-ratelimit-remaining') === '0'
@@ -136,7 +175,7 @@ function retryDeadline(headers, now) {
 
 export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
   let retryAt = 0;
-  async function request(url, accept = 'application/vnd.github+json') {
+  async function request(url: string, accept = 'application/vnd.github+json') {
     if (retryAt > now()) throw new RateLimitError(retryAt);
     const response = await fetchResource(url, {
       credentials: 'omit',
@@ -153,41 +192,56 @@ export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
     if (!response.ok) throw new SourceError('This public GitHub resource is unavailable.');
     return response;
   }
-  const json = async (url) => (await request(url)).json();
-  async function listing(api, tree, recursive = false) {
+  const json = async (url: string): Promise<unknown> => (await request(url)).json();
+  function listing(api: string, tree: string): Promise<unknown[]>;
+  function listing(api: string, tree: string, recursive: true): Promise<unknown[] | null>;
+  async function listing(api: string, tree: string, recursive = false): Promise<unknown[] | null> {
     const data = await json(`${api}/git/trees/${tree}${recursive ? '?recursive=1' : ''}`);
-    if (data.sha !== tree || !Array.isArray(data.tree)) throw new SourceError(invalidTree);
+    if (!isRecord(data) || data.sha !== tree || !Array.isArray(data.tree))
+      throw new SourceError(invalidTree);
     if (recursive && data.truncated === true) return null;
     if (data.truncated !== false) throw new SourceError(invalidTree);
-    return data.tree;
+    const rows: unknown[] = data.tree;
+    return rows;
   }
 
-  async function resolvePath(link) {
+  async function resolvePath(link: Link) {
     // Without a ref, GitHub lists commits on the actual default branch (not necessarily main).
-    const commit = link.sha
-      ? await json(`${link.api}/git/commits/${link.sha}`)
-      : (await json(`${link.api}/commits?per_page=1`))[0];
-    const sha = commit?.sha;
-    let tree = link.sha ? commit?.tree?.sha : commit?.commit?.tree?.sha;
-    if (!fullSha.test(sha) || !fullSha.test(tree) || (link.sha && sha !== link.sha))
+    const response = await json(
+      link.sha ? `${link.api}/git/commits/${link.sha}` : `${link.api}/commits?per_page=1`
+    );
+    const commit: unknown = link.sha ? response : Array.isArray(response) ? response[0] : undefined;
+    const sha = isRecord(commit) && commit.sha;
+    const details = link.sha ? commit : isRecord(commit) && commit.commit;
+    const root = isRecord(details) && isRecord(details.tree) && details.tree.sha;
+    if (
+      typeof sha !== 'string' ||
+      typeof root !== 'string' ||
+      !fullSha.test(sha) ||
+      !fullSha.test(root) ||
+      (link.sha && sha !== link.sha)
+    )
       throw new SourceError('GitHub could not verify the requested commit.');
+    let tree = root;
     for (const [depth, name] of link.path.entries()) {
       const rows = await listing(link.api, tree);
-      const entry = rows.find((row) => row.path === name);
+      const entry = verifiedEntry(
+        rows.find((row) => isRecord(row) && row.path === name),
+        name
+      );
       const wantFile = depth === link.path.length - 1 && link.kind === 'blob';
-      if (!entry || entryKind(entry) !== (wantFile ? 'blob' : 'tree'))
-        throw new SourceError(notRegular);
-      if (wantFile) return { sha, entry };
+      if (!entry || wantFile !== (entry.type === 'blob')) throw new SourceError(notRegular);
+      if (entry.type === 'blob') return { sha, entry };
       tree = entry.sha;
     }
     return { sha, tree };
   }
 
-  return async function open(input) {
+  return async function open(input: string) {
     const link = parseGitHubLink(input);
     const { sha, tree, entry } = await resolvePath(link);
     const encoded = link.path.map(encodeURIComponent).join('/');
-    function file(path, blob) {
+    function file(path: string, blob: GitBlob): GitHubFile {
       const url = `${link.root}/blob/${sha}/${path}`;
       return {
         name: blob.path,
@@ -209,26 +263,26 @@ export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
     }
     if (entry) return file(encoded, entry).load();
 
-    function buildTree(rows, prefix, lazy) {
-      const entries = [];
+    function buildTree(rows: readonly unknown[], prefix: string, lazy: boolean): GitHubEntry[] {
+      const entries: GitHubEntry[] = [];
       const folders = new Map([['', entries]]);
-      const nodes = [];
+      const nodes: { parent: string; node: GitHubEntry }[] = [];
       for (const row of rows) {
-        if (typeof row?.path !== 'string') continue;
+        if (!isRecord(row) || typeof row.path !== 'string') continue;
         const parts = lazy ? [row.path] : row.path.split('/');
-        const name = parts.pop();
-        const kind = entryKind({ ...row, path: name });
-        if (!kind || !parts.every(validName)) continue;
+        const item = verifiedEntry(row, parts.pop());
+        if (!item || !parts.every(validName)) continue;
+        const name = item.path;
         const path = prefix + [...parts, name].map(encodeURIComponent).join('/');
         const parent = parts.join('/');
-        if (kind === 'blob') {
-          nodes.push({ parent, node: file(path, { ...row, path: name }) });
+        if (item.type === 'blob') {
+          nodes.push({ parent, node: file(path, item) });
         } else {
-          const children = lazy ? null : [];
-          if (!lazy) folders.set(row.path, children);
-          const node = { name, children };
+          const children: GitHubEntry[] | null = lazy ? null : [];
+          if (children) folders.set(row.path, children);
+          const node: GitHubFolder = { name, children };
           if (lazy)
-            node.load = async () => buildTree(await listing(link.api, row.sha), `${path}/`, true);
+            node.load = async () => buildTree(await listing(link.api, item.sha), `${path}/`, true);
           nodes.push({ parent, node });
         }
       }
@@ -245,6 +299,6 @@ export function createGitHubImporter(fetchResource = fetch, now = Date.now) {
       lazy
     );
     const permalink = `${link.root}/tree/${sha}${encoded ? '/' + encoded : ''}`;
-    return { type: 'directory', permalink, entries, lazy };
+    return { type: 'directory' as const, permalink, entries, lazy };
   };
 }

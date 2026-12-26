@@ -1,8 +1,10 @@
-import { IconButton } from '../shared/icon-button.jsx';
-import { octicon } from '../shared/octicon.jsx';
-import { usePickerView } from './use-picker-view.js';
+import { IconButton } from '../shared/icon-button.tsx';
+import { octicon } from '../shared/octicon.tsx';
+import { usePickerView } from './use-picker-view.ts';
+import type { PickerProps, FolderState } from './source-picker.tsx';
+import type { GitHubEntry, GitHubFile } from '../../data/github.ts';
 
-export function TreeWarning({ picker, t }) {
+export function TreeWarning({ picker, t }: PickerProps) {
   usePickerView(picker, 'updateWarning');
   if (!picker.warning) return null;
   return (
@@ -18,7 +20,7 @@ export function TreeWarning({ picker, t }) {
   );
 }
 
-function Folder({ folder, picker, t }) {
+function Folder({ folder, picker, t }: PickerProps & { folder: FolderState }) {
   usePickerView(folder);
   const expanded = !!folder.expanded;
   return (
@@ -27,7 +29,9 @@ function Folder({ folder, picker, t }) {
         type="button"
         class="tree-row"
         aria-expanded={expanded}
-        onClick={() => picker.toggle(folder)}
+        onClick={() => {
+          void picker.toggle(folder);
+        }}
       >
         {octicon('triangleRight')}
         <span class="tree-icon" aria-hidden="true" />
@@ -42,8 +46,11 @@ function Folder({ folder, picker, t }) {
               <button
                 type="button"
                 onClick={(e) => {
-                  e.currentTarget.closest('li').querySelector('[aria-expanded]').focus();
-                  picker.toggle(folder, true);
+                  e.currentTarget
+                    .closest('li')
+                    ?.querySelector<HTMLButtonElement>('[aria-expanded]')
+                    ?.focus();
+                  void picker.toggle(folder, true);
                 }}
               >
                 {t('Retry')}
@@ -53,7 +60,7 @@ function Folder({ folder, picker, t }) {
           {folder.children?.length === 0 && (
             <span role="status">{t('No selectable entries in this directory.')}</span>
           )}
-          {folder.children?.length > 0 && (
+          {folder.children && folder.children.length > 0 && (
             <GitHubTree entries={folder.children} picker={picker} t={t} />
           )}
         </div>
@@ -62,12 +69,17 @@ function Folder({ folder, picker, t }) {
   );
 }
 
-export function GitHubTree({ picker, t, entries, selected = picker.selected }) {
+export function GitHubTree({
+  picker,
+  t,
+  entries,
+  selected = picker.selected,
+}: PickerProps & { entries: readonly GitHubEntry[]; selected?: ReadonlySet<GitHubFile> }) {
   return (
     <ul aria-label={entries === picker.entries ? t('Files and directories') : undefined}>
       {entries.map((entry) => (
         <li key={entry.name}>
-          {entry.children !== undefined ? (
+          {'children' in entry ? (
             <Folder folder={entry} picker={picker} t={t} />
           ) : (
             <label class="tree-row">

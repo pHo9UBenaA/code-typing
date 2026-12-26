@@ -1,8 +1,19 @@
+import type { Translate } from '../../i18n/locale.ts';
+import type { SegmentRange } from '../../practice/options.ts';
+
+type Props = Readonly<{
+  segments: readonly SegmentRange[];
+  index: number;
+  label: (segment: SegmentRange, index: number) => string;
+  onSelect: (index: number) => void;
+  t: Translate;
+}>;
+
 // A one-byte target per segment can produce 2^20 choices. Two levels bound
 // both native selects to 2^10 options without changing visible numbering.
 const rangeSize = 1024;
 
-export function SegmentPicker({ segments, index, label, onSelect, t }) {
+export function SegmentPicker({ segments, index, label, onSelect, t }: Props) {
   const range = Math.floor(index / rangeSize);
   const start = range * rangeSize;
   const ranges = Math.ceil(segments.length / rangeSize);

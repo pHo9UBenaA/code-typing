@@ -1,11 +1,30 @@
-export function selectionOf(field) {
+export type Selection = Readonly<{ anchor: number; focus: number }>;
+
+type FieldActions = {
+  commit: (
+    text: string | null,
+    range: Selection | undefined,
+    restore: boolean,
+    forward?: boolean
+  ) => void;
+  render: () => void;
+  preview: (text: string) => void;
+  pointAt: (x: number, y: number) => number;
+  moveLine: (
+    offset: number,
+    direction: -1 | 1,
+    column: number | undefined
+  ) => { offset: number; column: number };
+};
+
+export function selectionOf(field: HTMLTextAreaElement): Selection {
   const { selectionStart: start, selectionEnd: end, selectionDirection } = field;
   return selectionDirection === 'backward'
     ? { anchor: end, focus: start }
     : { anchor: start, focus: end };
 }
 
-export function select(field, { anchor, focus }) {
+export function select(field: HTMLTextAreaElement, { anchor, focus }: Selection) {
   field.setSelectionRange(
     Math.min(anchor, focus),
     Math.max(anchor, focus),
@@ -13,7 +32,7 @@ export function select(field, { anchor, focus }) {
   );
 }
 
-function committedText(event) {
+function committedText(event: InputEvent) {
   switch (event.inputType) {
     case 'insertText':
       return event.data ?? '';
@@ -27,12 +46,19 @@ function committedText(event) {
   }
 }
 
-export function bindPracticeField(field, code, { commit, render, preview, pointAt, moveLine }) {
+export function bindPracticeField(
+  field: HTMLTextAreaElement,
+  code: HTMLPreElement,
+  { commit, render, preview, pointAt, moveLine }: FieldActions
+) {
   const controller = new AbortController();
-  const listen = (type, handler, target = field) =>
-    target.addEventListener(type, handler, { signal: controller.signal });
-  let composition;
-  let pending;
+  const listen = <K extends keyof HTMLElementEventMap>(
+    type: K,
+    handler: (event: HTMLElementEventMap[K]) => void,
+    target: HTMLElement = field
+  ) => target.addEventListener(type, handler, { signal: controller.signal });
+  let composition: Selection | undefined;
+  let pending: Selection | undefined;
   listen('compositionstart', () => {
     composition = selectionOf(field);
   });
@@ -44,7 +70,7 @@ export function bindPracticeField(field, code, { commit, render, preview, pointA
     composition = undefined;
     commit(event.data, selection, true);
   });
-  const preventInsertion = (event) => event.preventDefault();
+  const preventInsertion = (event: Event) => event.preventDefault();
   listen('paste', preventInsertion);
   listen('drop', preventInsertion);
   listen('drop', preventInsertion, code);
@@ -63,7 +89,7 @@ export function bindPracticeField(field, code, { commit, render, preview, pointA
     );
   });
   listen('input', (event) => {
-    if (composition || event.isComposing) return;
+    if (!(event instanceof InputEvent) || composition || event.isComposing) return;
     commit(committedText(event), pending, true, event.inputType === 'deleteContentForward');
     pending = undefined;
   });
@@ -73,7 +99,7 @@ export function bindPracticeField(field, code, { commit, render, preview, pointA
   listen('selectionchange', refresh);
   listen('select', refresh);
   listen('keyup', refresh);
-  const macKeys = {
+  const macKeys: Readonly<Record<string, string>> = {
     p: 'ArrowUp',
     n: 'ArrowDown',
     b: 'ArrowLeft',
@@ -81,7 +107,7 @@ export function bindPracticeField(field, code, { commit, render, preview, pointA
     a: 'Home',
     e: 'End',
   };
-  let column;
+  let column: number | undefined;
   listen('keydown', (event) => {
     if (composition || event.isComposing || event.altKey || event.metaKey) return;
     const shortcut =
@@ -102,13 +128,13 @@ export function bindPracticeField(field, code, { commit, render, preview, pointA
     else if (key === 'End')
       next = text.indexOf('\n', focus) < 0 ? text.length : text.indexOf('\n', focus);
     else if (key === 'ArrowLeft')
-      next = Math.max(0, focus - (text.codePointAt(focus - 2) > 0xffff ? 2 : 1));
-    else next = Math.min(text.length, focus + (text.codePointAt(focus) > 0xffff ? 2 : 1));
+      next = Math.max(0, focus - ((text.codePointAt(focus - 2) ?? 0) > 0xffff ? 2 : 1));
+    else next = Math.min(text.length, focus + ((text.codePointAt(focus) ?? 0) > 0xffff ? 2 : 1));
     select(field, { anchor: event.shiftKey ? anchor : next, focus: next });
     render();
   });
-  let dragAnchor;
-  function drag(event) {
+  let dragAnchor: number | undefined;
+  function drag(event: PointerEvent) {
     const focus = pointAt(event.clientX, event.clientY);
     dragAnchor ??= focus;
     select(field, { anchor: dragAnchor, focus });

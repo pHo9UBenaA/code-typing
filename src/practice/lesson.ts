@@ -1,6 +1,18 @@
-export function newLesson(target) {
+export type Lesson = Readonly<{
+  target: readonly string[];
+  text: string;
+  length: number;
+  matched: number;
+  inputs: number;
+  mistakes: number;
+  corrections: number;
+  started: number | null;
+  complete: boolean;
+}>;
+
+export function newLesson(target: string): Lesson {
   return {
-    target: [...target],
+    target: Array.from(target),
     text: '',
     length: 0,
     matched: 0,
@@ -12,20 +24,30 @@ export function newLesson(target) {
   };
 }
 
-function pointCount(text) {
-  return [...text].length;
+function pointCount(text: string) {
+  return Array.from(text).length;
 }
 
-export function pointIndex(lesson, offset) {
+function previousPointStart(text: string, end: number) {
+  const point = text.codePointAt(end - 2);
+  return end - (point !== undefined && point > 0xffff ? 2 : 1);
+}
+
+export function pointIndex(lesson: Lesson, offset: number) {
   return lesson.length - pointCount(lesson.text.slice(offset));
 }
 
-export function editLesson(lesson, edit, now, start = lesson.text.length, end = start) {
+export function editLesson(
+  lesson: Lesson,
+  edit: string | null,
+  now: number,
+  selectionStart = lesson.text.length,
+  end = selectionStart
+): Lesson {
   if (lesson.complete || edit === '') return lesson;
-  if (edit === null && start === end) {
-    if (!start) return lesson;
-    start -= lesson.text.codePointAt(start - 2) > 0xffff ? 2 : 1;
-  }
+  const backspace = edit === null && selectionStart === end;
+  if (backspace && !end) return lesson;
+  const start = backspace ? previousPointStart(lesson.text, end) : selectionStart;
   const insert = edit ?? '';
   const before = lesson.text.slice(0, start);
   const after = lesson.text.slice(end);

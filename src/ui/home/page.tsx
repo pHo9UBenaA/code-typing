@@ -1,27 +1,52 @@
 import { render } from 'preact';
-import { isPinnedGitHubFile } from '../../data/github.js';
-import { clearHistory, loadHistory } from '../../data/indexeddb-history.js';
-import { countsTowardProgress, historyTotals, wordsPerMinute } from '../../practice/progress.js';
-import { mountPage, describe } from '../shared/page.jsx';
-import { example, importSource, listSources, forgetSource } from '../../data/library.js';
-import { modeLabel, modeOptions } from '../../practice/mode.js';
-import { SourceError } from '../../practice/source.js';
-import { importLimits, importLimitsKey, saveImportLimits } from '../shared/segment-settings.jsx';
-import { SectionHeading } from '../shared/section-heading.jsx';
-import { octicon } from '../shared/octicon.jsx';
-import { LessonCard } from '../shared/lesson-cards.jsx';
-import { createPicker, SourcePicker } from './source-picker.jsx';
+import { isPinnedGitHubFile } from '../../data/github.ts';
+import {
+  clearHistory,
+  loadHistory,
+  hasMetrics,
+  type HistoryRow,
+  type TimedRow,
+} from '../../data/indexeddb-history.ts';
+import { countsTowardProgress, historyTotals, wordsPerMinute } from '../../practice/progress.ts';
+import { mountPage, describe, type Page } from '../shared/page.tsx';
+import {
+  example,
+  importSource,
+  listSources,
+  forgetSource,
+  type Metadata,
+  type SourceInput,
+} from '../../data/library.ts';
+import { modeLabel, modeOptions } from '../../practice/mode.ts';
+import { SourceError, type Limits } from '../../practice/source.ts';
+import { importLimits, importLimitsKey, saveImportLimits } from '../shared/segment-settings.tsx';
+import { SectionHeading } from '../shared/section-heading.tsx';
+import { octicon } from '../shared/octicon.tsx';
+import { LessonCard } from '../shared/lesson-cards.tsx';
+import { createPicker, SourcePicker } from './source-picker.tsx';
 
-function libraryProgress(sources, records) {
-  const cards = new Map(sources.map((source) => [source.id, { source, completed: new Set() }]));
+type CardSource = Metadata | typeof example;
+function libraryProgress(sources: readonly CardSource[], records: readonly HistoryRow[]) {
+  const cards = new Map(
+    sources.map((source) => [source.id, { source, completed: new Set<number>() }])
+  );
   for (const record of records) {
+    if (record.fileKey === undefined || record.segment === undefined) continue;
     const card = cards.get(record.fileKey);
     if (card && countsTowardProgress(record, card.source)) card.completed.add(record.segment);
   }
   return cards;
 }
 
-function HistoryLinks({ row, source, page }) {
+function HistoryLinks({
+  row,
+  source,
+  page,
+}: {
+  row: TimedRow;
+  source: CardSource | undefined;
+  page: Page;
+}) {
   const { pageHref, t } = page;
   return (
     <>
@@ -45,13 +70,25 @@ function HistoryLinks({ row, source, page }) {
   );
 }
 
-function History({ records, cards, page, notice, onClear }) {
+function History({
+  records,
+  cards,
+  page,
+  notice,
+  onClear,
+}: {
+  records: readonly HistoryRow[];
+  cards: ReturnType<typeof libraryProgress>;
+  page: Page;
+  notice: string | null;
+  onClear: () => Promise<void>;
+}) {
   const { language, t } = page;
-  const groups = Map.groupBy(records, (row) => row.mode);
-  const totals = Array.from(groups.keys())
-    .toSorted()
-    .map((mode) => {
-      const rows = groups.get(mode);
+  const attempts = records.filter(hasMetrics);
+  const groups = Map.groupBy(attempts, (row) => row.mode);
+  const totals = Array.from(groups)
+    .toSorted(([a], [b]) => (a ?? '\uffff').localeCompare(b ?? '\uffff', 'en'))
+    .map(([mode, rows]) => {
       const summary = t('Lessons: {count} · {metrics}', {
         count: rows.length,
         metrics: describe(historyTotals(rows), t),
@@ -69,28 +106,38 @@ function History({ records, cards, page, notice, onClear }) {
         {notice ?? (totals.join('\n') || t('No saved lessons yet.'))}
       </p>
       <ol id="history">
-        {records
+        {attempts
           .toSorted((a, b) => b.date - a.date)
           .map((row) => (
             <li key={row.id}>
               {`${new Date(row.date).toLocaleString(language)} — ${describe(row, t)} · ${wordsPerMinute(row) ?? '—'} WPM`}
               {row.mode && ` · ${modeLabel(row.mode, t)}`}
-              <HistoryLinks row={row} source={cards.get(row.fileKey)?.source} page={page} />
+              <HistoryLinks
+                row={row}
+                source={row.fileKey ? cards.get(row.fileKey)?.source : undefined}
+                page={page}
+              />
             </li>
           ))}
       </ol>
-      <button type="button" id="clear" hidden={!records.length} onClick={onClear}>
+      <button
+        type="button"
+        id="clear"
+        hidden={!records.length}
+        onClick={() => {
+          void onClear();
+        }}
+      >
         {t('Clear local history')}
       </button>
     </section>
   );
 }
 
-export function mountHome(document, search) {
+export function mountHome(document: Document, search: string) {
   const page = mountPage(document, search, 'Code Typing · Local practice');
-  const { t } = page;
-  const view = document.defaultView;
-  function editImportLimits(limits) {
+  const { t, view, main } = page;
+  function editImportLimits(limits: Limits) {
     page.settings.setSegmentEditor({
       limits,
       onSave(next) {
@@ -103,11 +150,11 @@ export function mountHome(document, search) {
   view.addEventListener('storage', (event) => {
     if (event.key === importLimitsKey || event.key === null) editImportLimits(importLimits(view));
   });
-  let sources = [];
+  let sources: Metadata[] = [];
   let refreshId = 0;
   let removalNotice = '';
-  let records;
-  let historyNotice = '';
+  let records: HistoryRow[] | undefined;
+  let historyNotice: string | null = '';
   const picker = createPicker({ document, page, register, refresh });
   function redraw() {
     const cards = libraryProgress([example, ...sources], records ?? []);
@@ -127,7 +174,9 @@ export function mountHome(document, search) {
                 key={source.id}
                 {...{ source, page }}
                 completed={records && completed.size}
-                onDelete={remove}
+                onDelete={(saved) => {
+                  void remove(saved);
+                }}
               />
             ))}
           </ul>
@@ -145,21 +194,21 @@ export function mountHome(document, search) {
           onClear={clear}
         />
       </>,
-      document.querySelector('main')
+      main
     );
   }
   async function refresh() {
     const current = ++refreshId;
     const [library, history] = await Promise.allSettled([listSources(), loadHistory()]);
     if (current !== refreshId) return;
-    sources = library.value ?? [];
-    records = history.value;
+    sources = library.status === 'fulfilled' ? library.value : [];
+    records = history.status === 'fulfilled' ? history.value : undefined;
     if (library.status === 'rejected') removalNotice = t('Could not load saved lessons.');
     else removalNotice = '';
     historyNotice = records ? null : t('Local history unavailable. You can still practice.');
     redraw();
   }
-  async function register(source) {
+  async function register(source: SourceInput) {
     let saved;
     try {
       saved = await importSource(source, {
@@ -172,12 +221,12 @@ export function mountHome(document, search) {
     }
     return saved.created;
   }
-  async function remove(source) {
+  async function remove(source: Metadata) {
     if (!confirm(t('Remove this lesson and its progress? Previous scores are kept.'))) return;
     try {
       await forgetSource(source);
       await refresh();
-      document.querySelector('.add-shortcut').focus();
+      document.querySelector<HTMLElement>('.add-shortcut')?.focus();
     } catch (error) {
       removalNotice = t(
         error instanceof SourceError ? error.message : 'Could not remove this lesson.'
@@ -200,7 +249,7 @@ export function mountHome(document, search) {
     await refresh();
   }
   page.onThemeChange = redraw;
-  document.defaultView.addEventListener('pageshow', (e) => {
+  view.addEventListener('pageshow', (e) => {
     if (e.persisted) {
       editImportLimits(importLimits(view));
       void refresh();

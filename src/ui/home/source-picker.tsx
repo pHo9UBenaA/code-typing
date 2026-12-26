@@ -1,15 +1,51 @@
-import { SourceError } from '../../practice/source.js';
-import { createGitHubImporter, parseGitHubLink, RateLimitError } from '../../data/github.js';
-import { SectionHeading } from '../shared/section-heading.jsx';
-import { GitHubTree, TreeWarning } from './github-tree.jsx';
-import { readSource } from '../../data/local-file.js';
-import { usePickerView } from './use-picker-view.js';
+import { SourceError } from '../../practice/source.ts';
+import {
+  createGitHubImporter,
+  parseGitHubLink,
+  RateLimitError,
+  type GitHubFile,
+  type GitHubFolder,
+  type GitHubEntry,
+} from '../../data/github.ts';
+import { SectionHeading } from '../shared/section-heading.tsx';
+import { GitHubTree, TreeWarning } from './github-tree.tsx';
+import { readSource } from '../../data/local-file.ts';
+import { usePickerView, type PickerView } from './use-picker-view.ts';
+import type { Page } from '../shared/page.tsx';
+import type { SourceInput } from '../../data/library.ts';
+import type { Translate } from '../../i18n/locale.ts';
 import { useLayoutEffect, useMemo } from 'preact/hooks';
 
-export function createPicker({ document, page, register, refresh }) {
+type Action = 'open' | 'parent' | 'select' | 'file';
+export type FolderState = GitHubFolder &
+  PickerView & { expanded?: boolean; loading?: boolean; error?: string };
+type PickerState = PickerView & {
+  busy: Action | null;
+  loading: boolean;
+  entries: GitHubEntry[];
+  notice: string;
+  location: string;
+  parent: string;
+  selected: Set<GitHubFile>;
+  warning?: boolean;
+  restoreFocus?: HTMLElement | null;
+};
+export type PickerProps = { picker: ReturnType<typeof createPicker>; t: Translate };
+
+export function createPicker({
+  document,
+  page,
+  register,
+  refresh,
+}: {
+  document: Document;
+  page: Page;
+  register: (source: SourceInput) => Promise<boolean>;
+  refresh: () => Promise<void>;
+}) {
   const { language, t } = page;
   const openGitHub = createGitHubImporter();
-  const picker = {
+  const picker: PickerState = {
     busy: null,
     loading: false,
     entries: [],
@@ -18,7 +54,7 @@ export function createPicker({ document, page, register, refresh }) {
     parent: '',
     selected: new Set(),
   };
-  function message(error, fallback) {
+  function message(error: unknown, fallback: string) {
     return t(
       error instanceof SourceError ? error.message : fallback,
       error instanceof RateLimitError
@@ -26,16 +62,16 @@ export function createPicker({ document, page, register, refresh }) {
         : {}
     );
   }
-  async function select(kind, load) {
+  async function select(kind: Action, load: () => Promise<void>) {
     if (picker.busy) return;
     const focus = document.activeElement;
     const controls = document.getElementById('github-controls');
     picker.busy = kind;
     picker.notice = '';
-    picker.redraw();
+    picker.redraw?.();
     const timer = setTimeout(() => {
       picker.loading = true;
-      picker.redraw();
+      picker.redraw?.();
     }, 700);
     try {
       await load();
@@ -45,11 +81,12 @@ export function createPicker({ document, page, register, refresh }) {
       clearTimeout(timer);
       picker.busy = null;
       picker.loading = false;
-      if (controls.contains(focus) || focus?.id === 'source') picker.restoreFocus = focus;
-      picker.redraw();
+      if (focus instanceof HTMLElement && (controls?.contains(focus) || focus.id === 'source'))
+        picker.restoreFocus = focus;
+      picker.redraw?.();
     }
   }
-  async function saveOne(source) {
+  async function saveOne(source: SourceInput) {
     const created = await register(source);
     picker.notice = t(created ? 'Lesson saved: {name}' : 'Already in your lessons: {name}', {
       name: source.name,
@@ -58,7 +95,7 @@ export function createPicker({ document, page, register, refresh }) {
   }
   async function saveSelected() {
     const files = [...picker.selected];
-    if (files.length === 1) {
+    if (files.length === 1 && files[0]) {
       await saveOne(await files[0].load());
       picker.selected = new Set();
       return;
@@ -66,19 +103,21 @@ export function createPicker({ document, page, register, refresh }) {
     let created = 0;
     let processed = 0;
     try {
-      for (const file of files) {
-        // oxlint-disable-next-line react-doctor/async-await-in-loop -- Stop at the first failed import without fetching later files.
+      // A failed import must stop later downloads before they start.
+      await Array.fromAsync(files, async (file) => {
         if (await register(await file.load())) created++;
         processed++;
-      }
+      });
       picker.notice = t('Lessons added: {created}. Already saved: {existing}.', {
         created,
         existing: processed - created,
       });
     } catch (error) {
+      const failed = files[processed];
+      if (!failed) throw error;
       const reason = message(error, 'Could not open this file.');
       picker.notice = t('Stopped at {path}. {reason} Files processed: {count}.', {
-        path: parseGitHubLink(files[processed].url).path.join('/'),
+        path: parseGitHubLink(failed.url).path.join('/'),
         reason,
         count: processed,
       });
@@ -90,20 +129,21 @@ export function createPicker({ document, page, register, refresh }) {
     }
   }
   return Object.assign(picker, {
-    choose(event) {
-      const input = event.currentTarget;
-      const file = input.files[0];
+    choose(input: HTMLInputElement) {
+      const file = input.files?.[0];
       input.value = '';
       if (file)
-        return select('file', async () =>
-          saveOne({ name: file.name, text: await readSource(file) })
-        );
+        void select('file', async () => saveOne({ name: file.name, text: await readSource(file) }));
     },
-    browse(url, action = 'open') {
+    browse(url: string, action: Action = 'open') {
       return select(action, async () => {
         const source = await openGitHub(url);
-        if (source.type === 'file') return saveOne(source);
+        if (source.type === 'file') {
+          await saveOne(source);
+          return;
+        }
         const { owner, repo, sha, path } = parseGitHubLink(source.permalink);
+        if (!sha) throw new Error('Missing directory revision');
         picker.location = `${[owner, repo, ...path].join('/')} · ${sha.slice(0, 7)}`;
         picker.parent = path.length
           ? source.permalink.slice(0, source.permalink.lastIndexOf('/'))
@@ -114,24 +154,25 @@ export function createPicker({ document, page, register, refresh }) {
         if (!picker.entries.length) picker.notice = t('No selectable entries in this directory.');
       });
     },
-    add() {
-      return select('select', saveSelected);
+    add: () => {
+      void select('select', saveSelected);
     },
-    check(file, checked) {
+    check(file: GitHubFile, checked: boolean) {
       if (checked) picker.selected.add(file);
       else picker.selected.delete(file);
       if (picker.notice) {
         picker.notice = '';
-        picker.updateNotice();
+        picker.updateNotice?.();
       }
-      picker.updateSelection();
+      picker.updateSelection?.();
     },
-    async toggle(folder, expanded = !folder.expanded) {
+    async toggle(folder: FolderState, expanded = !folder.expanded) {
       folder.expanded = expanded;
-      if (!folder.expanded || folder.children || folder.loading) return folder.redraw();
+      if (!folder.expanded || folder.children || folder.loading || !folder.load)
+        return folder.redraw?.();
       folder.loading = true;
       folder.error = '';
-      folder.redraw();
+      folder.redraw?.();
       try {
         folder.children = await folder.load();
       } catch (error) {
@@ -141,12 +182,12 @@ export function createPicker({ document, page, register, refresh }) {
         folder.redraw?.();
       }
     },
-    dismiss() {
+    dismiss: () => {
       picker.warning = false;
-      picker.updateWarning();
-      document.getElementById('github-open').focus({ preventScroll: true });
+      picker.updateWarning?.();
+      document.getElementById('github-open')?.focus({ preventScroll: true });
     },
-    resetDirectory() {
+    resetDirectory: () => {
       if (!picker.location) return;
       picker.location = '';
       picker.parent = '';
@@ -154,12 +195,12 @@ export function createPicker({ document, page, register, refresh }) {
       picker.entries = [];
       picker.selected.clear();
       picker.notice = '';
-      picker.redraw();
+      picker.redraw?.();
     },
   });
 }
 
-function Selection({ picker, t, busyLabel }) {
+function Selection({ picker, t, busyLabel }: PickerProps & { busyLabel: string | undefined }) {
   usePickerView(picker, 'updateSelection');
   return (
     <>
@@ -179,7 +220,7 @@ function Selection({ picker, t, busyLabel }) {
   );
 }
 
-function Notice({ picker }) {
+function Notice({ picker }: Pick<PickerProps, 'picker'>) {
   usePickerView(picker, 'updateNotice');
   return (
     <p id="notice" role="status">
@@ -188,7 +229,7 @@ function Notice({ picker }) {
   );
 }
 
-export function SourcePicker({ picker, t }) {
+export function SourcePicker({ picker, t }: PickerProps) {
   usePickerView(picker);
   useLayoutEffect(() => {
     const focus = picker.restoreFocus;
@@ -197,12 +238,12 @@ export function SourcePicker({ picker, t }) {
     const document = focus.ownerDocument;
     if (document.activeElement !== document.body) return;
     const target =
-      focus.disabled || focus.hidden
-        ? document.querySelector(
+      focus.matches(':disabled') || focus.hidden
+        ? document.querySelector<HTMLElement>(
             '#github-directory input:enabled, #github-directory button[aria-expanded]'
           )
         : focus;
-    (target ?? document.getElementById('github-open')).focus({ preventScroll: true });
+    (target ?? document.getElementById('github-open'))?.focus({ preventScroll: true });
   });
   // Native checkboxes toggle themselves. Only a new listing or an import that
   // clears selections needs to reconcile the entire visible tree.
@@ -211,7 +252,8 @@ export function SourcePicker({ picker, t }) {
     () => <GitHubTree picker={picker} t={t} entries={entries} selected={selected} />,
     [picker, t, entries, selected]
   );
-  const busyLabel = (kind) => (picker.loading && picker.busy === kind ? t('Loading…') : undefined);
+  const busyLabel = (kind: Action) =>
+    picker.loading && picker.busy === kind ? t('Loading…') : undefined;
   return (
     <section id="create" aria-labelledby="source-title">
       <SectionHeading id="source-title" caption={t('02 / SOURCES')} focusTarget>
@@ -228,7 +270,7 @@ export function SourcePicker({ picker, t }) {
             type="file"
             aria-describedby="file-hint"
             disabled={!!picker.busy}
-            onChange={picker.choose}
+            onChange={(event) => picker.choose(event.currentTarget)}
           />
         </label>
       </fieldset>
@@ -243,7 +285,8 @@ export function SourcePicker({ picker, t }) {
           id="github-form"
           onSubmit={(e) => {
             e.preventDefault();
-            picker.browse(e.currentTarget.querySelector('input').value);
+            const url = e.currentTarget.querySelector('input');
+            if (url) void picker.browse(url.value);
           }}
         >
           <label for="github-url">{t('Repository URL or commit permalink')}</label>
@@ -253,7 +296,7 @@ export function SourcePicker({ picker, t }) {
             required
             placeholder="https://github.com/owner/repo"
             autocomplete="off"
-            spellcheck="false"
+            spellcheck={false}
             onInput={picker.resetDirectory}
           />
           <button type="submit" id="github-open" aria-label={busyLabel('open')}>
@@ -267,7 +310,9 @@ export function SourcePicker({ picker, t }) {
             id="github-parent"
             hidden={!picker.parent}
             aria-label={busyLabel('parent')}
-            onClick={() => picker.browse(picker.parent, 'parent')}
+            onClick={() => {
+              void picker.browse(picker.parent, 'parent');
+            }}
           >
             {t('Parent directory')}
           </button>

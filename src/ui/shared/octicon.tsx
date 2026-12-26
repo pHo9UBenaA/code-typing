@@ -9,13 +9,15 @@ import x from '../icons/x-16.svg?raw';
 
 const icons = { alert, arrowDown, gear, info, moon, sun, triangleRight, x };
 
-export function octicon(name) {
+export type IconName = keyof typeof icons;
+
+export function octicon(name: IconName) {
+  const path = icons[name].match(/<path d="([^"]+)"/)?.[1];
   return (
-    <span
-      class="octicon"
-      aria-hidden="true"
-      // oxlint-disable-next-line react-doctor/no-danger -- Only static SVG imports are rendered.
-      dangerouslySetInnerHTML={{ __html: icons[name] }}
-    />
+    <span class="octicon" aria-hidden="true">
+      <svg viewBox="0 0 16 16">
+        <path d={path} />
+      </svg>
+    </span>
   );
 }

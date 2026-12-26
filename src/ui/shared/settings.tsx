@@ -1,16 +1,27 @@
-import { modeKey, modeOptions } from '../../practice/mode.js';
-import { languages } from '../../syntax/languages.js';
-import { SegmentSettings } from './segment-settings.jsx';
-import { IconButton } from './icon-button.jsx';
+import { modeKey, modeOptions, type Mode } from '../../practice/mode.ts';
+import { languages } from '../../syntax/languages.ts';
+import { SegmentSettings, type SegmentEditor } from './segment-settings.tsx';
+import { IconButton } from './icon-button.tsx';
+import type { Translate } from '../../i18n/locale.ts';
 
-const languageNames = (feature) =>
+export type PracticeSettings = {
+  readMode: () => string | undefined;
+  set: (change: Partial<Mode>) => void;
+  setSegmentEditor: (editor: SegmentEditor) => void;
+  segmentEditor?: SegmentEditor;
+  readonly saveFailed: boolean;
+  restore: () => void;
+  onChange?: () => void;
+};
+
+const languageNames = (feature: 'comments' | 'terminators') =>
   Object.values(languages)
-    .filter((rules) => rules[feature])
+    .filter((rules) => feature in rules)
     .map(({ name }) => name);
 const storageKey = 'code-typing:practice-mode';
 const defaultMode = modeKey({ comments: true, terminators: true });
 
-export function practiceSettings(view, redraw) {
+export function practiceSettings(view: Window, redraw: () => void) {
   let mode = defaultMode;
   let saveFailed = false;
   function restore() {
@@ -26,7 +37,8 @@ export function practiceSettings(view, redraw) {
     redraw();
     settings.onChange?.();
   }
-  const settings = {
+  const settings: PracticeSettings = {
+    restore,
     readMode: () => mode,
     setSegmentEditor(editor) {
       settings.segmentEditor = editor;
@@ -54,10 +66,10 @@ export function practiceSettings(view, redraw) {
   view.addEventListener('storage', (event) => {
     if (event.key === storageKey || event.key === null) restore();
   });
-  return Object.assign(settings, { restore });
+  return settings;
 }
 
-export function Settings({ settings, t }) {
+export function Settings({ settings, t }: { settings: PracticeSettings; t: Translate }) {
   const { comments, terminators, enterLines, typeIndent } = modeOptions(settings.readMode());
   const title = t('Practice settings');
   return (
@@ -99,11 +111,13 @@ export function Settings({ settings, t }) {
           </label>
           <fieldset>
             <legend>{t('Lines that require Enter')}</legend>
-            {[
-              ['code', t('Code lines only (default)')],
-              ['all', t('All lines, including blank lines')],
-              ['none', t('None (skip line breaks)')],
-            ].map(([value, label]) => (
+            {(
+              [
+                ['code', t('Code lines only (default)')],
+                ['all', t('All lines, including blank lines')],
+                ['none', t('None (skip line breaks)')],
+              ] as const
+            ).map(([value, label]) => (
               <label key={value}>
                 <input
                   id={`enter-${value}`}

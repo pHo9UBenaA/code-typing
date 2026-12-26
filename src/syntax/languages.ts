@@ -30,9 +30,17 @@ export const languages = {
   quint: { name: 'Quint', extensions: ['qnt'], comments: ['comment'] },
 };
 
-export function lessonLanguage(name) {
-  const extension = name.toLowerCase().match(/\.([^.]+)$/)?.[1];
+export type LessonLanguage = keyof typeof languages;
+
+function isLanguage(key: string): key is LessonLanguage {
+  return Object.hasOwn(languages, key);
+}
+
+export function lessonLanguage(name: string) {
+  const extension = name.toLowerCase().match(/\.([^.]+)$/)?.[1] ?? '';
   return (
-    Object.keys(languages).find((key) => languages[key].extensions.includes(extension)) ?? null
+    Object.keys(languages)
+      .filter(isLanguage)
+      .find((key) => languages[key].extensions.includes(extension)) ?? null
   );
 }

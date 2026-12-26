@@ -1,4 +1,10 @@
-export function modeKey({ comments, terminators, enterLines, typeIndent }) {
+import type { Translate } from '../i18n/locale.ts';
+import type { LayoutOptions } from './source.ts';
+
+export type Mode = Required<Pick<LayoutOptions, 'enterLines' | 'typeIndent'>> &
+  Readonly<{ comments: boolean; terminators: boolean }>;
+
+export function modeKey({ comments, terminators, enterLines, typeIndent }: Partial<Mode>) {
   return (
     [
       comments && 'comments',
@@ -12,7 +18,7 @@ export function modeKey({ comments, terminators, enterLines, typeIndent }) {
   );
 }
 
-export function modeOptions(key) {
+export function modeOptions(key?: string): Mode {
   const parts = key?.split('+') ?? [];
   return {
     comments: parts.includes('comments'),
@@ -26,7 +32,7 @@ export function modeOptions(key) {
   };
 }
 
-export function modeLabel(key, t) {
+export function modeLabel(key: string | undefined, t: Translate) {
   const { comments, terminators, enterLines, typeIndent } = modeOptions(key);
   const syntax =
     comments && terminators

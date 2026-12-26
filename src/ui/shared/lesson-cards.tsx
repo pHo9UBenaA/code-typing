@@ -1,18 +1,29 @@
-import { parseGitHubLink } from '../../data/github.js';
-import { example } from '../../data/library.js';
-import { IconButton } from './icon-button.jsx';
+import { parseGitHubLink } from '../../data/github.ts';
+import { example, type Metadata } from '../../data/library.ts';
+import { IconButton } from './icon-button.tsx';
+import type { Translate } from '../../i18n/locale.ts';
+import type { Page } from './page.tsx';
 
-function sourceLabels(source, t) {
+type Source = Metadata | typeof example;
+type Details = {
+  source: Source;
+  t: Translate;
+  onDelete?: (source: Metadata) => void;
+  onToggle?: (event: ToggleEvent) => void;
+};
+
+function sourceLabels(source: Source, t: Translate) {
   if (source.id === example.id)
     return { title: t(example.name), origin: 'JavaScript', detail: t('Built-in example') };
-  if (!source.permalink)
+  if (!('permalink' in source) || !source.permalink)
     return {
       title: source.name,
       origin: `${t('Local file')} · ${source.id.slice(3, 10)}`,
       detail: `${t('Local file')}: ${source.name}`,
     };
   const { owner, repo, sha: revision, path: parts } = parseGitHubLink(source.permalink);
-  const directory = [...parts.slice(0, -1).join('/')];
+  if (!revision) throw new Error('Missing commit revision');
+  const directory = Array.from(parts.slice(0, -1).join('/'));
   const parent = directory.length > 20 ? `…${directory.slice(-19).join('')}` : directory.join('');
   return {
     title: source.name,
@@ -25,7 +36,7 @@ function sourceLabels(source, t) {
   };
 }
 
-export function LessonDetails({ source, t, onDelete, onToggle }) {
+export function LessonDetails({ source, t, onDelete, onToggle }: Details) {
   const { title, detail } = sourceLabels(source, t);
   const id = `details-${source.id}`;
   return (
@@ -39,7 +50,7 @@ export function LessonDetails({ source, t, onDelete, onToggle }) {
       <div id={id} class="anchored-panel lesson-details" popover="auto" onToggle={onToggle}>
         <strong>{title}</strong>
         <p>{detail}</p>
-        {onDelete && source.id !== example.id && (
+        {onDelete && 'revision' in source && (
           <button type="button" onClick={() => onDelete(source)}>
             {t('Remove lesson')}
           </button>
@@ -49,7 +60,17 @@ export function LessonDetails({ source, t, onDelete, onToggle }) {
   );
 }
 
-export function LessonCard({ source, completed, page, onDelete }) {
+export function LessonCard({
+  source,
+  completed,
+  page,
+  onDelete,
+}: {
+  source: Source;
+  completed: number | undefined;
+  page: Page;
+  onDelete: (source: Metadata) => void;
+}) {
   const { t, pageHref } = page;
   const { title, origin } = sourceLabels(source, t);
   return (

@@ -1,6 +1,12 @@
 import japanese from './ja.json';
 
-export function languageFromQuery(search) {
+export type Language = 'en' | 'ja';
+export type Translate = (
+  english: string,
+  values?: Readonly<Record<string, string | number>>
+) => string;
+
+export function languageFromQuery(search: string): Language {
   const requested = new URLSearchParams(search).get('hl');
   if (!requested) return 'en';
   try {
@@ -10,10 +16,14 @@ export function languageFromQuery(search) {
   }
 }
 
-export function translator(language) {
+const translations: Readonly<Record<string, string>> = japanese;
+
+export function translator(language: Language): Translate {
   return (english, values = {}) => {
     const template =
-      language === 'ja' && Object.hasOwn(japanese, english) ? japanese[english] : english;
-    return template.replace(/\{(\w+)\}/g, (_, key) => values[key]);
+      language === 'ja' && Object.hasOwn(translations, english)
+        ? (translations[english] ?? english)
+        : english;
+    return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]));
   };
 }

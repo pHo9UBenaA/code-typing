@@ -1,9 +1,15 @@
-import { commitScores } from '../../data/indexeddb-history.js';
+import { commitScores, type Score, type Generation } from '../../data/indexeddb-history.ts';
+
+export type QueueState = Readonly<{ pending: readonly Score[]; saving: boolean }>;
 
 // Only completion and manual retry request a pass. Multiple completions during
 // one write share the next pass; a failed write alone never schedules another.
-export function resultQueue(onChange, onCommit, save = commitScores) {
-  let pending = [];
+export function resultQueue(
+  onChange: (state: QueueState) => void,
+  onCommit: (committed: boolean) => Promise<void> | void,
+  save = commitScores
+) {
+  let pending: Score[] = [];
   let saving = false;
   let requested = false;
   let epoch = 0;
@@ -12,7 +18,7 @@ export function resultQueue(onChange, onCommit, save = commitScores) {
     onChange({ pending, saving });
   }
 
-  async function flush(generation) {
+  async function flush(generation: Generation) {
     if (!pending.length) return;
     requested = true;
     if (saving) return notify();
@@ -38,7 +44,7 @@ export function resultQueue(onChange, onCommit, save = commitScores) {
   }
 
   return {
-    complete(score, generation) {
+    complete(score: Score, generation: Generation) {
       pending = [...pending, score];
       return flush(generation);
     },

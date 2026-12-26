@@ -1,21 +1,39 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { newLesson, editLesson, pointIndex } from '../../practice/lesson.js';
-import { bindPracticeField, select, selectionOf } from './field.js';
-import { showSegment } from './highlight.js';
+import { newLesson, editLesson, pointIndex } from '../../practice/lesson.ts';
+import type { Segment } from '../../practice/options.ts';
+import type { Translate } from '../../i18n/locale.ts';
+import { bindPracticeField, select, selectionOf, type Selection } from './field.ts';
+import { showSegment } from './highlight.ts';
 
-export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
-  const code = useRef(null),
-    entry = useRef(null),
-    insert = useRef(null),
-    hint = useRef(null);
+export type Attempt = Readonly<{
+  inputs: number;
+  mistakes: number;
+  corrections: number;
+  started: number;
+}>;
+type Props = Readonly<{
+  segment: Segment | null;
+  finished: boolean;
+  t: Translate;
+  onComplete: (attempt: Attempt, now: number) => void;
+  onStop: () => void;
+}>;
+
+export function PracticeSurface({ segment, finished, t, onComplete, onStop }: Props) {
+  const code = useRef<HTMLPreElement>(null),
+    entry = useRef<HTMLTextAreaElement>(null),
+    insert = useRef<(() => void) | null>(null),
+    hint = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
-    if (!segment || finished) return;
+    if (!segment || finished || !entry.current || !code.current || !hint.current) return;
     const field = entry.current;
+    const display = code.current;
+    const instructions = hint.current;
     let lesson = newLesson(segment.target);
-    const { highlight, adjacentLine, positionAt } = showSegment(code.current, segment);
-    let frame;
-    let selection;
-    function describeCursor(focus) {
+    const { highlight, adjacentLine, positionAt } = showSegment(display, segment);
+    let frame = 0;
+    let selection: Selection | undefined;
+    function describeCursor(focus: number) {
       if (lesson.matched < lesson.length)
         return t('Select the underlined mistake to replace it, or use Backspace.');
       const next = lesson.target[focus];
@@ -33,21 +51,27 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
       const cursor = highlight(lesson, { anchor: pointIndex(lesson, next.anchor), focus });
       if (lesson.complete) return;
       const message = describeCursor(focus);
-      if (hint.current.textContent !== message) hint.current.textContent = message;
-      if (initial) return;
+      if (instructions.textContent !== message) instructions.textContent = message;
+      if (initial || !cursor) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() =>
         cursor.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       );
     }
     render();
-    function commit(edit, range = selection, restore = false, forward = false) {
+    function commit(
+      input: string | null,
+      range = selection ?? selectionOf(field),
+      restore = false,
+      forward = false
+    ) {
       const now = performance.now();
       const start = Math.min(range.anchor, range.focus);
       let end = Math.max(range.anchor, range.focus);
-      if (forward && start === end) {
-        if (end === lesson.text.length) edit = '';
-        else end += lesson.text.codePointAt(start) > 0xffff ? 2 : 1;
+      const deleteNext = forward && start === end;
+      const edit = deleteNext && end === lesson.text.length ? '' : input;
+      if (deleteNext && end < lesson.text.length) {
+        end += (lesson.text.codePointAt(start) ?? 0) > 0xffff ? 2 : 1;
       }
       const previous = lesson;
       lesson = editLesson(previous, edit, now, start, end);
@@ -60,15 +84,15 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
       if (restore) field.setSelectionRange(caret, caret);
       else field.setRangeText(edit ?? '', caret - (edit?.length ?? 0), end, 'end');
       render(true);
-      if (lesson.complete) {
+      if (lesson.complete && lesson.started !== null) {
         const { inputs, mistakes, corrections, started } = lesson;
         onComplete({ inputs, mistakes, corrections, started }, now);
       }
     }
-    function offsetAt(index) {
-      return [...lesson.text].slice(0, index).join('').length;
+    function offsetAt(index: number) {
+      return Array.from(lesson.text).slice(0, index).join('').length;
     }
-    const unbind = bindPracticeField(field, code.current, {
+    const unbind = bindPracticeField(field, display, {
       commit,
       render,
       pointAt: (x, y) => offsetAt(positionAt(x, y, lesson.length)),
@@ -77,7 +101,7 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
         return { column: moved.column, offset: offsetAt(moved.index) };
       },
       preview(text) {
-        const cursor = code.current.querySelector('.cursor');
+        const cursor = display.querySelector<HTMLElement>('.cursor');
         if (cursor && text) cursor.dataset.preedit = text;
         else if (cursor) delete cursor.dataset.preedit;
       },
@@ -99,7 +123,7 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
           ref={entry}
           hidden={finished}
           aria-label={t('Type the highlighted code')}
-          spellcheck="false"
+          spellcheck={false}
           autocorrect="off"
           autocapitalize="off"
           autocomplete="off"
@@ -113,8 +137,8 @@ export function PracticeSurface({ segment, finished, t, onComplete, onStop }) {
           id="tab"
           hidden={!segment?.target.includes('\t')}
           onClick={() => {
-            insert.current();
-            if (!entry.current.hidden) entry.current.focus();
+            insert.current?.();
+            if (entry.current && !entry.current.hidden) entry.current.focus();
           }}
         >
           {t('Insert literal tab')}

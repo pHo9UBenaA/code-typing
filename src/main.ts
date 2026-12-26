@@ -1,3 +1,3 @@
-import { mountHome } from './ui/home/page.jsx';
+import { mountHome } from './ui/home/page.tsx';
 
 void mountHome(document, window.location.search);

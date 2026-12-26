@@ -1,6 +1,10 @@
-import { octicon } from './octicon.jsx';
+import type { JSX } from 'preact';
+import { octicon, type IconName } from './octicon.tsx';
 
-export function IconButton({ label, icon, class: variant, ...buttonProps }) {
+type Props = Pick<JSX.IntrinsicElements['button'], 'id' | 'onClick' | 'popovertarget'> &
+  Readonly<{ label: string; icon: IconName; class?: string }>;
+
+export function IconButton({ label, icon, class: variant, ...buttonProps }: Props) {
   return (
     <button
       type="button"
