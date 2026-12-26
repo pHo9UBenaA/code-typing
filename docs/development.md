@@ -27,7 +27,7 @@ pnpm run ci
 pnpm test
 ```
 
-`pnpm run ci` does not modify files. Use `pnpm check` to apply formatting and lint fixes, or `pnpm format` and `pnpm lint` to run either tool separately.
+`pnpm run ci` checks formatting, lint rules, and TypeScript diagnostics without modifying files. Vite builds do not type-check. Use `pnpm check` to apply formatting and lint fixes, or `pnpm format` and `pnpm lint` to run either tool separately. Fix violations at their source; do not use suppression directives, including in tests.
 
 Place Vitest tests in `test/node/` or `test/browser/` according to the runtime they need. `pnpm test` requires 90% V8 coverage per JavaScript or TypeScript file in `src/` and `scripts/` for lines, statements, branches, and functions. Shell scripts have behavior tests but are not part of these percentages. Use `pnpm run test:vitest` to run the same suite without coverage.
 
@@ -43,7 +43,7 @@ The command runs `pnpm audit` and an OSV audit. The OSV check sends locked packa
 
 Put page-specific Preact components in `src/ui/home/` or `src/ui/practice/`, and shared controls in `src/ui/shared/`. In the practice surface, the native input adapter owns the textarea value and character highlighting; do not also render those from JSX.
 
-`oxlint.config.mts` selects per-file checks from the installed React Doctor registry, including opt-in rules for JSX, hooks, accessibility, security and performance. It keeps Preact's native DOM conventions and excludes project scans that require the React Doctor CLI. After an upgrade, review `pnpm exec oxlint --print-config`, run `pnpm run ci` and `pnpm run test:hook`, and verify any new findings against Preact before adding exceptions. The GitHub picker browser test measures actual updates; linting alone cannot count renders.
+`oxlint.config.mts` selects per-file checks from the installed React Doctor registry, including opt-in rules for JSX, hooks, accessibility, security and performance. It keeps Preact's native DOM conventions and excludes project scans that require the React Doctor CLI. After an upgrade, compare `pnpm exec oxlint --rules` with `pnpm exec oxlint --print-config`, verify new rules against native Preact, and run `pnpm run ci` and `pnpm run test:hook`. The GitHub picker browser test measures actual updates; linting alone cannot count renders.
 
 Put file, storage, and network access in `src/data/`; these modules must not depend on the UI. Keep typing and scoring rules in `src/practice/`, independent of both. Tests follow the same boundaries under `test/`. See [Practice state and storage](practice-state.md) for ownership, transaction boundaries and the failure cases to exercise.
 
@@ -55,9 +55,9 @@ To update [the Quint grammar](https://github.com/gruhn/tree-sitter-quint/tree/re
 
 1. Pin the new `release` commit and its source archive SHA-256 in `scripts/setup-quint-grammar.sh`. Review any upstream `LICENSE` changes and update `public/licenses/tree-sitter-quint.txt` if needed.
 2. Run `pnpm run setup:quint-grammar --rebuild` to bypass both caches. If the output changes, review the reported SHA-256, update `wasm_sha` and rerun the command. A checksum mismatch leaves existing caches untouched.
-3. Run `pnpm exec playwright test test/e2e/syntax-options.spec.js -g code.qnt` before committing. Do not commit the WASM.
+3. Run `pnpm exec playwright test test/e2e/syntax-options.spec.ts -g code.qnt` before committing. Do not commit the WASM.
 
-When updating grammars, run the real-WASM tests in `test/browser/practice/syntax.test.js` and the end-to-end suite, and update their distributed licenses. The native Node bindings in the grammar packages are not used or built. If a grammar update changes practice targets, version filtered checkpoints rather than reinterpreting old progress.
+When updating grammars, run the real-WASM tests in `test/browser/practice/syntax.test.ts` and the end-to-end suite, and update their distributed licenses. The native Node bindings in the grammar packages are not used or built. If a grammar update changes practice targets, version filtered checkpoints rather than reinterpreting old progress.
 
 ## Git hooks
 
