@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-async function addFile(page, name, text) {
+async function addFile(page: Page, name: string, text: string) {
   await page
     .locator('#source')
     .setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
@@ -9,7 +9,7 @@ async function addFile(page, name, text) {
   return file;
 }
 
-async function openSettings(page) {
+async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Practice settings' }).press('Enter');
   await expect(page.getByRole('group', { name: 'Practice settings' })).toBeVisible();
 }
@@ -34,7 +34,7 @@ for (const [name, code, expected, mode] of [
     'Skip comments',
   ],
   ['code.py', '# note\nprint("#")', 'print("#")', 'Skip comments'],
-]) {
+] as const) {
   test(`uses browser-wide practice preferences for ${name} and keeps its mode history`, async ({
     page,
   }) => {
@@ -67,7 +67,7 @@ for (const [name, code, expected, mode] of [
   });
 }
 
-async function disableSyntaxSkipping(page) {
+async function disableSyntaxSkipping(page: Page) {
   await openSettings(page);
   await page.getByLabel('Skip comments', { exact: true }).press('Space');
   const semicolons = page.getByLabel('Skip statement semicolons', { exact: true });
@@ -107,7 +107,7 @@ test('next segment uses the new settings without returning to an earlier segment
 }) => {
   await page.goto('/?hl=en');
   await disableSyntaxSkipping(page);
-  const code = ['a;', ...Array(19).fill(''), 'b;'].join('\n');
+  const code = ['a;', ...Array<string>(19).fill(''), 'b;'].join('\n');
   await (await addFile(page, 'segments.js', code)).click();
   await expect(page.locator('#entry')).toBeFocused();
   await openSettings(page);
@@ -126,7 +126,7 @@ test('skips parser requests for unsupported and full-text practice and recovers 
   page,
   context,
 }) => {
-  const assets = [];
+  const assets: string[] = [];
   context.on('request', (request) => {
     if (/\/(worker-|load-)|\.wasm$/.test(request.url())) assets.push(request.url());
   });

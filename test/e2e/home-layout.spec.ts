@@ -1,11 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { bounds } from './bounds.ts';
+import { expect, type Locator, test } from '@playwright/test';
 
 test('incomplete rows keep the same card width and empty history has no delete action', async ({
   page,
 }) => {
   await page.goto('/?hl=ja');
-  const library = await page.locator('#library').boundingBox();
-  const example = await page.locator('.lesson-card').boundingBox();
+  const library = await bounds(page.locator('#library'));
+  const example = await bounds(page.locator('.lesson-card'));
   expect(example.width).toBeLessThan(library.width / 3);
   for (const name of ['two.txt', 'three.txt', 'four.txt']) {
     await page
@@ -14,19 +15,17 @@ test('incomplete rows keep the same card width and empty history has no delete a
     await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   }
   const cards = page.locator('.lesson-card');
-  expect((await cards.nth(2).boundingBox()).y).toBe(example.y);
-  const last = await cards.last().boundingBox();
+  expect((await bounds(cards.nth(2))).y).toBe(example.y);
+  const last = await bounds(cards.last());
   expect(last.width).toBe(example.width);
   expect(last.x).toBe(example.x);
   expect(last.y).toBeGreaterThan(example.y);
   await page.setViewportSize({ width: 960, height: 844 });
-  const first = await cards.first().boundingBox();
-  expect((await cards.nth(1).boundingBox()).y).toBe(first.y);
-  expect((await cards.nth(2).boundingBox()).y).toBeGreaterThan(first.y);
+  const first = await bounds(cards.first());
+  expect((await bounds(cards.nth(1))).y).toBe(first.y);
+  expect((await bounds(cards.nth(2))).y).toBeGreaterThan(first.y);
   await page.setViewportSize({ width: 390, height: 844 });
-  expect((await cards.last().boundingBox()).width).toBe(
-    (await page.locator('#library').boundingBox()).width
-  );
+  expect((await bounds(cards.last())).width).toBe((await bounds(page.locator('#library'))).width);
   await expect(page.locator('#clear')).toBeHidden();
 });
 
@@ -46,14 +45,14 @@ for (const language of ['ja', 'en']) {
       await page.setViewportSize({ width, height: 844 });
       const methods = page.locator('#create legend');
       await expect(methods).toHaveCount(2);
-      const edge = (await page.locator('#source-title').boundingBox()).x;
-      for (const method of await methods.all()) expect((await method.boundingBox()).x).toBe(edge);
+      const edge = (await bounds(page.locator('#source-title'))).x;
+      for (const method of await methods.all()) expect((await bounds(method)).x).toBe(edge);
       const titles = page.locator('.lesson-card a strong');
       if (width >= 760) {
-        expect((await titles.first().boundingBox()).y).toBe((await titles.last().boundingBox()).y);
+        expect((await bounds(titles.first())).y).toBe((await bounds(titles.last())).y);
         const progress = cards.locator('small');
-        const first = await progress.first().boundingBox();
-        const last = await progress.last().boundingBox();
+        const first = await bounds(progress.first());
+        const last = await bounds(progress.last());
         expect(first.y + first.height).toBe(last.y + last.height);
       }
       for (const progress of await cards.locator('small').all()) {
@@ -64,7 +63,7 @@ for (const language of ['ja', 'en']) {
 }
 
 test('slow GitHub failures keep the button size and return keyboard focus', async ({ page }) => {
-  const pending = Promise.withResolvers();
+  const pending = Promise.withResolvers<void>();
   await page.route('https://api.github.com/**', async (route) => {
     await pending.promise;
     await route.fulfill({ status: 503, body: '' });
@@ -73,10 +72,10 @@ test('slow GitHub failures keep the button size and return keyboard focus', asyn
   await page.locator('#github-url').fill('https://github.com/octo/demo');
   const button = page.locator('#github-open');
   await button.focus();
-  const before = await button.boundingBox();
+  const before = await bounds(button);
   await button.press('Enter');
   await expect(button).toHaveAccessibleName('Loading…');
-  expect((await button.boundingBox()).width).toBe(before.width);
+  expect((await bounds(button)).width).toBe(before.width);
   await expect(page.locator('#notice')).toBeEmpty();
   pending.resolve();
   await expect(page.locator('#notice')).toContainText('unavailable');
@@ -105,8 +104,8 @@ for (const width of [390, 1024]) {
     await shortcut.click();
     await expect(page.locator('#source-title')).toBeFocused();
     for (const heading of await page.locator('.section-heading').all()) {
-      const label = await heading.locator('small').boundingBox();
-      const title = await heading.locator('h2').boundingBox();
+      const label = await bounds(heading.locator('small'));
+      const title = await bounds(heading.locator('h2'));
       expect(title.y - label.y - label.height).toBeCloseTo(8, 1);
     }
     await page.locator('html').evaluate((root) => {
@@ -133,22 +132,22 @@ test('opens details below their trigger and flips above it when there is no room
   });
   const card = page.locator('.lesson-card').filter({ has: trigger });
   const panel = card.locator('.lesson-details');
-  const before = await card.boundingBox();
+  const before = await bounds(card);
   await trigger.press('Enter');
   await expect(panel).toBeVisible();
-  const source = await panel.locator('p').boundingBox();
-  const remove = await panel.getByRole('button', { name: 'Remove lesson' }).boundingBox();
+  const source = await bounds(panel.locator('p'));
+  const remove = await bounds(panel.getByRole('button', { name: 'Remove lesson' }));
   expect(remove.y - source.y - source.height).toBeCloseTo(8, 0);
-  expect(await card.boundingBox()).toEqual(before);
-  const anchor = await trigger.boundingBox();
-  const below = await panel.boundingBox();
+  expect(await bounds(card)).toEqual(before);
+  const anchor = await bounds(trigger);
+  const below = await bounds(panel);
   expect(below.y - anchor.y - anchor.height).toBeCloseTo(4, 0);
   expect(below.x + below.width).toBeCloseTo(anchor.x + anchor.width, 0);
   await page.setViewportSize({ width: 390, height: 350 });
   await expect
     .poll(async () => {
-      const icon = await trigger.boundingBox();
-      const above = await panel.boundingBox();
+      const icon = await bounds(trigger);
+      const above = await bounds(panel);
       return Math.round(icon.y - above.y - above.height);
     })
     .toBe(4);
@@ -165,8 +164,8 @@ test('the brand stays readable above the controls on narrow screens with enlarge
   await page.locator('html').evaluate((root) => {
     root.style.fontSize = '200%';
   });
-  const brand = await page.locator('#home-link strong').boundingBox();
-  const controls = await page.locator('.header-controls').boundingBox();
+  const brand = await bounds(page.locator('#home-link strong'));
+  const controls = await bounds(page.locator('.header-controls'));
   expect(brand.y + brand.height).toBeLessThanOrEqual(controls.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
@@ -179,20 +178,20 @@ test('keeps the settings and theme controls on one row at 200% text size', async
   });
   const settings = page.getByRole('button', { name: '練習設定' });
   const theme = page.getByRole('button', { name: 'ライトモードに切り替える' });
-  const gear = await settings.boundingBox();
-  const toggle = await theme.boundingBox();
+  const gear = await bounds(settings);
+  const toggle = await bounds(theme);
   expect(gear.x + gear.width).toBeLessThan(toggle.x);
   expect(gear.y + gear.height / 2).toBeCloseTo(toggle.y + toggle.height / 2, 0);
   await settings.press('Enter');
   const group = page.getByRole('group', { name: '練習設定' });
   await expect(group).toBeVisible();
   const enterGroup = group.getByRole('group', { name: 'Enterが必要な行' });
-  const titleWeight = (fieldset) =>
+  const titleWeight = (fieldset: Locator) =>
     fieldset
       .locator(':scope > legend')
       .evaluate((legend) => Number(getComputedStyle(legend).fontWeight));
   expect(await titleWeight(enterGroup)).toBeLessThan(await titleWeight(group));
-  const panel = await page.locator('#practice-settings').boundingBox();
+  const panel = await bounds(page.locator('#practice-settings'));
   expect(panel.x).toBeGreaterThanOrEqual(0);
   expect(panel.x + panel.width).toBeLessThanOrEqual(390);
 });

@@ -1,15 +1,14 @@
 import '../../../src/ui/style.css';
-import { loadPage } from './load-page.js';
+import { loadPage } from './load-page.ts';
+import { el, find, required } from './elements.ts';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { registerSource, resetProgress } from '../../../src/data/library.js';
-import { mountHome } from '../../../src/ui/home/page.jsx';
-import { mountPractice } from '../../../src/ui/practice/page.jsx';
-import * as historyStore from '../../../src/data/indexeddb-history.js';
-import { loadHistory } from '../../../src/data/indexeddb-history.js';
+import { registerSource, resetProgress } from '../../../src/data/library.ts';
+import { mountHome } from '../../../src/ui/home/page.tsx';
+import { mountPractice } from '../../../src/ui/practice/page.tsx';
+import * as historyStore from '../../../src/data/indexeddb-history.ts';
+import { loadHistory } from '../../../src/data/indexeddb-history.ts';
 
-vi.mock('../../../src/data/indexeddb-history.js', { spy: true });
-
-const el = (id) => document.getElementById(id);
+vi.mock('../../../src/data/indexeddb-history.ts', { spy: true });
 
 beforeEach(() => {
   vi.mocked(historyStore.loadHistory).mockReset();
@@ -18,7 +17,7 @@ beforeEach(() => {
   loadPage('lesson.html');
 });
 
-async function selectFile(text, name = 'practice.txt') {
+async function selectFile(text: string, name = 'practice.txt') {
   const { id } = await registerSource({ name, text });
   await mountPractice(document, '', `#${id}`);
 }
@@ -26,7 +25,7 @@ async function openHome() {
   loadPage('index.html');
   await mountHome(document, '');
 }
-function type(data, inputType = 'insertText') {
+function type(data: string | null, inputType = 'insertText') {
   el('entry').dispatchEvent(new InputEvent('beforeinput', { inputType, data, cancelable: true }));
 }
 
@@ -35,18 +34,18 @@ it('starts in system appearance and can switch either way without losing the les
   expect(el('workspace').hidden, el('notice').textContent).toBe(false);
   el('start').click();
   expect(document.activeElement).toBe(el('entry'));
-  expect(el('source')).toBeNull();
+  expect(document.getElementById('source')).toBeNull();
   expect(el('segment-setup').hidden).toBe(true);
   expect(el('active-segment').textContent).toBe('1/1 · lines 1–1');
   expect(el('filename').children.length).toBe(0);
   expect(el('code').querySelector('img')).toBeNull();
   expect(el('code').textContent).toBe('   <img>\tx');
-  expect(el('code').querySelector('.cursor').textContent).toBe('<');
+  expect(find('.cursor', el('code')).textContent).toBe('<');
   expect(el('theme').getAttribute('aria-label')).toBe('Switch to dark mode');
   const firstBlock = el('code').firstElementChild;
   type('<img>');
   expect(el('code').firstElementChild).toBe(firstBlock);
-  expect(el('code').querySelector('.correct').textContent).toBe('<img>');
+  expect(find('.correct', el('code')).textContent).toBe('<img>');
   for (const mode of ['dark', 'light']) {
     el('theme').click();
     expect(document.documentElement.dataset.theme).toBe(mode);
@@ -56,7 +55,7 @@ it('starts in system appearance and can switch either way without losing the les
   expect(el('entry').value).toBe('<img>\t');
   type('x');
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
-  const [record] = await loadHistory();
+  const record = required((await loadHistory())[0]);
   expect(Object.keys(record).sort()).toEqual([
     'corrections',
     'date',
@@ -72,11 +71,12 @@ it('starts in system appearance and can switch either way without losing the les
 });
 
 it('keeps keyboard focus on settings when the initial lesson finishes loading', async () => {
-  const history = Promise.withResolvers();
+  const history =
+    Promise.withResolvers<Awaited<ReturnType<typeof historyStore.practiceSnapshot>>>();
   vi.mocked(historyStore.practiceSnapshot).mockReturnValueOnce(history.promise);
   const loading = mountPractice(document, '', '#example-filter');
   el('settings').focus();
-  history.resolve({ records: [], generation: 0 });
+  history.resolve({ records: [], generation: 0, source: undefined });
   await loading;
   expect(el('practice').hidden).toBe(false);
   expect(document.activeElement).toBe(el('settings'));
@@ -118,7 +118,7 @@ it('keeps practice available without a database and never turns late input into 
   await selectFile('ab');
   vi.stubGlobal('indexedDB', undefined);
   type('abc');
-  expect(el('code').querySelector('.wrong').textContent).toBe('c');
+  expect(find('.wrong', el('code')).textContent).toBe('c');
   type(null, 'deleteContentBackward');
   type('after completion');
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Not saved'));
@@ -176,7 +176,7 @@ it('narrows large segment lists to a range without losing the source position', 
   await mountPractice(document, '', `#${file.id}`);
   el('stop').click();
   const ranges = el('segment-range');
-  expect(ranges.labels[0].textContent).toContain('Segment range');
+  expect(ranges.labels[0]?.textContent).toContain('Segment range');
   expect(Array.from(ranges.options, (option) => option.text)).toEqual([
     '1–1024',
     '1025–2048',
@@ -201,7 +201,7 @@ it('narrows large segment lists to a range without losing the source position', 
   el('start').click();
   type('y');
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
-  expect((await loadHistory())[0].segment).toBe(2048);
+  expect((await loadHistory())[0]?.segment).toBe(2048);
 });
 
 it('starts the segment chosen in setup and keeps that choice when practice stops', async () => {
@@ -231,7 +231,7 @@ it('offers the built-in lesson if storage is unavailable but does not pretend a 
 
 it('serializes a second completion behind the first, keeping its own failure status', async () => {
   await selectFile('x');
-  const first = Promise.withResolvers();
+  const first = Promise.withResolvers<boolean>();
   const save = vi
     .mocked(historyStore.commitScores)
     .mockImplementationOnce(() => first.promise)
@@ -244,11 +244,11 @@ it('serializes a second completion behind the first, keeping its own failure sta
   expect(el('outcome').hidden).toBe(false);
   expect(el('entry').value).toBe('');
   expect(el('saved').textContent).toBe('Saving…');
-  const [record] = save.mock.calls[0][0];
+  const record = required(save.mock.calls[0]?.[0][0]);
   await historyStore.saveResult(record);
   first.resolve(true);
   await vi.waitFor(() => expect(el('retry').hidden).toBe(false));
-  expect(save.mock.calls[1][0]).toHaveLength(1);
+  expect(save.mock.calls[1]?.[0]).toHaveLength(1);
   await vi.waitFor(() => expect(el('progress').textContent).toBe('1 / 1 segments saved'));
   expect(el('saved').textContent).toBe('Not saved. Local history was not updated.');
   expect(el('retry').hidden).toBe(false);
@@ -256,7 +256,7 @@ it('serializes a second completion behind the first, keeping its own failure sta
 
 it('retries the same result ID when a completion occurs during a failed save', async () => {
   await selectFile('x');
-  const first = Promise.withResolvers();
+  const first = Promise.withResolvers<boolean>();
   const save = vi.mocked(historyStore.commitScores).mockImplementationOnce(() => first.promise);
   type('x');
   expect(el('saved').textContent).toBe('Saving…');
@@ -266,7 +266,7 @@ it('retries the same result ID when a completion occurs during a failed save', a
   first.reject(new Error('first attempt failed late'));
   await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
   expect(el('retry').hidden).toBe(true);
-  expect(save.mock.calls[1][0][0]).toEqual(save.mock.calls[0][0][0]);
+  expect(save.mock.calls[1]?.[0][0]).toEqual(required(save.mock.calls[0]?.[0][0]));
   expect(await loadHistory()).toHaveLength(2);
 });
 
@@ -287,7 +287,9 @@ it('keeps an unsaved result across segments, without polling or retaining typed 
   expect(save).toHaveBeenCalledTimes(1);
   type('bc');
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
-  expect((await loadHistory()).map((r) => r.segment).toSorted()).toEqual([0, 1]);
+  expect((await loadHistory()).map((r) => required(r.segment)).toSorted((a, b) => a - b)).toEqual([
+    0, 1,
+  ]);
   expect(save).toHaveBeenCalledTimes(2);
 });
 
@@ -320,16 +322,16 @@ it('discards a failed retry after another tab clears history', async () => {
 
 it('drops pending scores on exit and rechecks the source revision when restored', async () => {
   const file = await registerSource({ name: 'old', text: 'x' });
-  const practice = await mountPractice(document, '', `#${file.id}`);
+  const practice = required(await mountPractice(document, '', `#${file.id}`));
   vi.mocked(historyStore.commitScores).mockRejectedValueOnce(new Error('offline'));
   type('x');
   await vi.waitFor(() => expect(el('retry').hidden).toBe(false));
   practice.leave();
   expect(el('retry').hidden).toBe(true);
   await resetProgress(file);
-  practice.restore({ persisted: false });
+  practice.restore(new PageTransitionEvent('pageshow', { persisted: false }));
   expect(el('workspace').hidden).toBe(false);
-  practice.restore({ persisted: true });
+  practice.restore(new PageTransitionEvent('pageshow', { persisted: true }));
   await vi.waitFor(() => expect(el('workspace').hidden).toBe(true));
   expect(el('notice').textContent).toContain('another tab');
   expect(await loadHistory()).toEqual([]);
@@ -357,7 +359,7 @@ it('highlights wrong edits and lets the learner repeat without advancing progres
   for (let attempt = 1; attempt <= 2; attempt++) {
     el('start').click();
     type('x');
-    expect(el('code').querySelector('.wrong').textContent).toBe('a');
+    expect(find('.wrong', el('code')).textContent).toBe('a');
     type(null, 'deleteContentBackward');
     type('a');
     type(null, 'insertLineBreak');
@@ -375,7 +377,7 @@ it('highlights wrong edits and lets the learner repeat without advancing progres
 it('returns to the current input position after checking lesson details', async () => {
   await selectFile('ab');
   type('a');
-  const button = el('source-info').querySelector('button');
+  const button = find('button', el('source-info'));
   const panel = el(button.getAttribute('popovertarget'));
   button.focus();
   panel.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }));
@@ -387,7 +389,7 @@ it('returns to the current input position after checking lesson details', async 
   panel.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
   expect(document.activeElement).toBe(el('entry'));
   expect(el('entry').value).toBe('a');
-  expect(el('code').querySelector('.cursor').textContent).toBe('b');
+  expect(find('.cursor', el('code')).textContent).toBe('b');
 });
 
 it('bounds source nodes and keeps the cursor and errors across text blocks', async () => {
@@ -396,12 +398,12 @@ it('bounds source nodes and keeps the cursor and errors across text blocks', asy
   const code = el('code');
   expect(code.querySelectorAll('span').length).toBeLessThan(20);
   type('a'.repeat(255) + '🐈');
-  expect(code.querySelector('.cursor').textContent).toBe('b');
+  expect(find('.cursor', code).textContent).toBe('b');
   type(null, 'deleteContentBackward');
-  expect(code.querySelector('.cursor').textContent).toBe('🐈');
+  expect(find('.cursor', code).textContent).toBe('🐈');
   expect(el('entry').value).toBe('a'.repeat(255));
   type('zb');
-  expect(code.querySelector('.wrong').textContent).toBe('🐈');
+  expect(find('.wrong', code).textContent).toBe('🐈');
   expect(code.textContent).toBe(text);
   type(null, 'deleteContentBackward');
   type(null, 'deleteContentBackward');
@@ -415,8 +417,8 @@ it('repairs a missing point without counting the displaced suffix as mistakes', 
   await selectFile('abc🐈d');
   const entry = el('entry');
   type('ac🐈d');
-  expect(el('code').querySelector('.wrong').textContent).toBe('b');
-  expect(el('code').querySelector('.warning').textContent).toBe('c🐈');
+  expect(find('.wrong', el('code')).textContent).toBe('b');
+  expect(find('.warning', el('code')).textContent).toBe('c🐈');
   entry.setSelectionRange(1, 1);
   type('b');
   await vi.waitFor(() => expect(el('saved').textContent).toContain('Saved in'));
@@ -435,7 +437,7 @@ it('deletes whole code points in either direction and replaces a backward select
   expect(entry.selectionStart).toBe(1);
   entry.setSelectionRange(1, 3, 'backward');
   entry.dispatchEvent(new Event('select'));
-  expect(el('code').querySelector('.cursor.selected').textContent).toBe('猫');
+  expect(find('.cursor.selected', el('code')).textContent).toBe('猫');
   entry.dispatchEvent(new CompositionEvent('compositionstart'));
   entry.value = 'aねこb';
   entry.dispatchEvent(new CompositionEvent('compositionend', { data: '猫' }));
@@ -447,13 +449,14 @@ it('moves by visible lines and extends a selection with macOS control keys', asy
   await selectFile('  abc\n  d🐈f');
   vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
   const entry = el('entry');
-  function control(key, shiftKey = false) {
+  function control(key: string, shiftKey = false) {
     entry.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey }));
     return [entry.selectionStart, entry.selectionEnd];
   }
   type('axc\nd🐈f');
   expect(control('a')).toEqual([4, 4]);
   expect(control('p')).toEqual([0, 0]);
+  expect(control('b')).toEqual([0, 0]);
   expect(control('e')).toEqual([3, 3]);
   expect(control('b')).toEqual([2, 2]);
   expect(control('b', true)).toEqual([1, 2]);
@@ -462,6 +465,7 @@ it('moves by visible lines and extends a selection with macOS control keys', asy
   expect(control('f')).toEqual([7, 7]);
   expect(control('b')).toEqual([5, 5]);
   expect(control('e')).toEqual([8, 8]);
+  expect(control('f')).toEqual([8, 8]);
   expect(control('z')).toEqual([8, 8]);
   entry.setSelectionRange(1, 2);
   type('b');
@@ -475,8 +479,8 @@ it('clamps pointer selection to typed text and maps through skipped indentation'
   type('axcd');
   vi.spyOn(code, 'setPointerCapture').mockImplementation(() => {});
   vi.spyOn(code, 'hasPointerCapture').mockReturnValue(true);
-  const rect = code.querySelector('.wrong').getBoundingClientRect();
-  function pointer(type, x, shiftKey = false) {
+  const rect = find('.wrong', code).getBoundingClientRect();
+  function pointer(type: string, x: number, shiftKey = false) {
     code.dispatchEvent(
       new PointerEvent(type, { clientX: x, clientY: rect.top + rect.height / 2, shiftKey })
     );
@@ -505,9 +509,9 @@ it('moves the inline cursor forward on input and backward on correction', async 
 it('saves elapsed milliseconds from the first counted input to completion', async () => {
   await selectFile('ab');
   el('start').click();
-  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
-    matches: query === '(prefers-reduced-motion: reduce)',
-  }));
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  vi.spyOn(preference, 'matches', 'get').mockReturnValue(true);
+  vi.spyOn(window, 'matchMedia').mockReturnValue(preference);
   const scroll = vi.spyOn(el('outcome'), 'scrollIntoView');
   const clock = vi.spyOn(performance, 'now').mockReturnValue(100);
   type('a');
@@ -532,7 +536,7 @@ it('describes whitespace and keeps the focused cursor visible after a literal ta
   el('tab').click();
   expect(document.activeElement).toBe(el('entry'));
   expect(el('hint').textContent).toBe('Press Enter.');
-  const cursor = el('code').querySelector('.cursor');
+  const cursor = find('.cursor', el('code'));
   expect(cursor.hasAttribute('data-newline')).toBe(true);
   const scroll = vi.spyOn(cursor, 'scrollIntoView');
   await new Promise(requestAnimationFrame);
@@ -548,7 +552,7 @@ it('counts an IME commit once and accepts the next ordinary input', async () => 
   el('entry').dispatchEvent(new Event('compositionstart'));
   el('entry').dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: 'ね' }));
   el('entry').dispatchEvent(Object.assign(new Event('compositionupdate'), { data: 'ねこ' }));
-  const composing = el('code').querySelector('.cursor');
+  const composing = find('.cursor', el('code'));
   expect(composing.dataset.preedit).toBe('ねこ');
   el('entry').dispatchEvent(new CompositionEvent('compositionupdate', { data: '' }));
   expect(composing.dataset.preedit).toBeUndefined();

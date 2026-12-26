@@ -4,9 +4,15 @@ import { auditDependencies } from '../../../scripts/check-dependencies/osv.mts';
 
 const locked = [{ dependencies: { example: { version: '1.0.0' } } }];
 const query = { package: { ecosystem: 'npm', name: 'example' }, version: '1.0.0' };
-const queryBody = (
-  options?: RequestInit
-): { queries: (typeof query & { page_token?: string })[] } => JSON.parse(String(options?.body));
+function queryBody(options?: RequestInit) {
+  if (typeof options?.body !== 'string') throw new Error('Expected a JSON request body');
+  const body: unknown = JSON.parse(options.body);
+  if (!body || typeof body !== 'object' || !('queries' in body) || !Array.isArray(body.queries)) {
+    throw new Error('Expected an OSV query batch');
+  }
+  const queries: unknown[] = body.queries;
+  return { queries };
+}
 
 it('only sends resolved identities, including aliases and transitive, dev and optional packages', async () => {
   const fetch = vi
@@ -27,15 +33,15 @@ it('only sends resolved identities, including aliases and transitive, dev and op
     },
   ];
   await expect(auditDependencies(input, fetch)).resolves.toEqual([]);
-  const [url, options] = fetch.mock.calls[0];
+  const [url, options] = fetch.mock.calls[0] ?? [];
   expect(url).toBe('https://api.osv.dev/v1/querybatch');
   expect(options).toMatchObject({
     method: 'POST',
     redirect: 'error',
     credentials: 'omit',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    signal: expect.any(AbortSignal),
   });
+  expect(options?.signal).toBeInstanceOf(AbortSignal);
   expect(queryBody(options).queries).toHaveLength(3);
   expect(queryBody(options).queries).toEqual(
     expect.arrayContaining([
@@ -62,7 +68,7 @@ it('continues only queries that have another page and logs unique findings witho
     'example@1.0.0: OSV-1',
     'example@1.0.0: OSV-2\\u{a}\\u{202e}\\u{3a}\\u{3a}test',
   ]);
-  expect(queryBody(fetch.mock.calls[1][1])).toEqual({
+  expect(queryBody(fetch.mock.calls[1]?.[1])).toEqual({
     queries: [{ ...query, page_token: 'next' }],
   });
   expect(fetch).toHaveBeenCalledTimes(2);
@@ -165,14 +171,21 @@ it('queries every unique package once in bounded batches for generated dependenc
       expect(
         batches
           .flat()
-          .map(({ package: { name } }) => name)
+          .map((item) => {
+            if (!item || typeof item !== 'object' || !('package' in item))
+              throw new Error('Missing package');
+            const pkg = item.package;
+            if (!pkg || typeof pkg !== 'object' || !('name' in pkg) || typeof pkg.name !== 'string')
+              throw new Error('Missing package name');
+            return pkg.name;
+          })
           .toSorted()
       ).toEqual(Object.keys(dependencies).toSorted());
     }),
     {
-      examples: [1, 99, 100, 101, 200].map(
-        (length) => [Array.from({ length }, (_, index) => index)] as [number[]]
-      ),
+      examples: [1, 99, 100, 101, 200].map((length): [number[]] => [
+        Array.from({ length }, (_, index) => index),
+      ]),
       numRuns: 20,
     }
   );

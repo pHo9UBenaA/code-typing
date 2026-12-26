@@ -1,12 +1,14 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { isUtf8 } from 'node:buffer';
-import { readSource } from '../../../src/data/local-file.js';
+import { readSource } from '../../../src/data/local-file.ts';
 
 it('checks size before reading, including the exact limit', async () => {
   const text = 'a'.repeat(1024 * 1024);
   await expect(readSource(new Blob([text]))).resolves.toBe(text);
-  await expect(readSource({ size: text.length + 1 })).rejects.toThrow('1 MiB');
+  const arrayBuffer = vi.fn<Blob['arrayBuffer']>();
+  await expect(readSource({ size: text.length + 1, arrayBuffer })).rejects.toThrow('1 MiB');
+  expect(arrayBuffer).not.toHaveBeenCalled();
 });
 
 it('rejects malformed bytes but preserves an encoded replacement character', async () => {
@@ -24,7 +26,7 @@ it('fuzzes the byte boundary: accepted input round-trips after normalization', a
       if (
         !text ||
         !isUtf8(bytes) ||
-        [...text].some((c) => /\p{Cc}/u.test(c) && !['\t', '\n'].includes(c))
+        Array.from(text).some((c) => /\p{Cc}/u.test(c) && !['\t', '\n'].includes(c))
       ) {
         await expect(readSource(blob)).rejects.toThrow();
       } else await expect(readSource(blob)).resolves.toBe(text);

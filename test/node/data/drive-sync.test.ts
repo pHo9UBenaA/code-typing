@@ -6,11 +6,11 @@ import {
   prepareDriveDeletion,
   emptyDriveHistory,
   applyDriveChange,
-} from '../../../src/data/drive-sync.js';
+} from '../../../src/data/drive-sync.ts';
 
 const first = '00000000-0000-4000-8000-000000000001';
 const second = '00000000-0000-4000-8000-000000000002';
-const metrics = (id) => ({
+const metrics = (id: string) => ({
   id,
   date: 1_000,
   elapsed: 12.5,
@@ -52,7 +52,8 @@ it('resolves each token separately and only returns the account fields needed fo
 it('accepts zero metrics and a complete case-insensitive UUID, not a string containing one', () => {
   const id = 'ABCDEFAB-CDEF-4ABC-ABCD-ABCDEFABCDEF';
   const row = { id, date: 0, inputs: 0, mistakes: 0, corrections: 0, elapsed: 0 };
-  const upload = (values) => prepareDriveUpload(accountA, [{ ...row, ...values }]);
+  const upload = (values: { id?: unknown; elapsed?: unknown }) =>
+    prepareDriveUpload(accountA, [{ ...row, ...values }]);
   expect(upload({}).change.results).toEqual([row]);
   for (const invalid of [`prefix${id}`, `${id}suffix`, [id]]) {
     expect(() => upload({ id: invalid })).toThrow('Invalid lesson result ID');
@@ -66,7 +67,11 @@ it('rejects blank accounts even when the stored and queued identities match', ()
     'destination account'
   );
   expect(() =>
-    applyDriveChange(' ', { permissionId: ' ' }, { permissionId: ' ', type: 'delete', ids: [] })
+    applyDriveChange(
+      ' ',
+      { ...emptyDriveHistory('A'), permissionId: ' ' },
+      { permissionId: ' ', type: 'delete', ids: [] }
+    )
   ).toThrow('Missing Drive account ID');
   expect(() =>
     applyDriveChange('A', emptyDriveHistory('B'), prepareDriveUpload(accountA, []).change)
@@ -155,10 +160,10 @@ it('merges offline batches in either order and deduplicates a lost acknowledgeme
     fc.property(batches, ([left, right]) => {
       const a = prepareDriveUpload(accountA, left.map(metrics)).change;
       const b = prepareDriveUpload(accountA, right.map(metrics)).change;
-      const submit = (changes) => {
+      const submit = (changes: readonly (typeof a)[]) => {
         let history = emptyDriveHistory('A');
         for (const change of changes) history = applyDriveChange('A', history, change);
-        return history.results.map((row) => row.id).toSorted();
+        return history.results.map((row) => row.id).toSorted((a, b) => a.localeCompare(b, 'en'));
       };
       const expected = [...new Set([...left, ...right])].toSorted();
       expect(submit([a, b, b])).toEqual(expected);
@@ -187,21 +192,40 @@ it('fails closed on a missing destination or conflicting immutable results', () 
   expect(uploaded.results).toEqual([metrics(first)]);
 });
 
+it.each(['date', 'inputs', 'mistakes', 'corrections'] as const)(
+  'rejects replay with a different %s',
+  (field) => {
+    const row = metrics(first);
+    const history = applyDriveChange(
+      'A',
+      emptyDriveHistory('A'),
+      prepareDriveUpload(accountA, [row]).change
+    );
+    const replay = prepareDriveUpload(accountA, [{ ...row, [field]: row[field] + 1 }]);
+    expect(() => applyDriveChange('A', history, replay.change)).toThrow('Conflicting');
+  }
+);
+
 it('refuses unrecognized operations and non-result deletion IDs', () => {
   const history = emptyDriveHistory('A');
+  for (const type of ['delete', 'upload']) {
+    expect(() => applyDriveChange('A', history, { permissionId: 'A', type })).toThrow(
+      'Unknown Drive change'
+    );
+  }
   expect(() => applyDriveChange('A', history, { permissionId: 'A', type: 'overwrite' })).toThrow(
     'Unknown Drive change'
   );
   expect(() =>
-    prepareDriveDeletion(accountA, { ...history, results: [{ id: 'local filename' }] })
+    prepareDriveDeletion(accountA, { ...history, results: [metrics('local filename')] })
   ).toThrow('result ID');
 });
 
 it('never serializes arbitrary extra fields, even when keys are added to the local schema', () => {
   fc.assert(
     fc.property(fc.dictionary(fc.string(), fc.jsonValue()), (extra) => {
+      delete extra.permalink;
       const record = { ...extra, ...metrics(first) };
-      delete record.permalink;
       expect(prepareDriveUpload(accountA, [record]).change.results).toEqual([metrics(first)]);
     })
   );

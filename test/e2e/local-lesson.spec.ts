@@ -25,5 +25,7 @@ test('a local lesson can be completed and its history survives reloading', async
   const card = page.locator('#library').getByRole('link', { name: /sample\.txt/ });
   await expect(card).toContainText('1 / 1');
   const replay = page.getByRole('link', { name: 'Practice again: sample.txt' });
-  await expect(replay).toHaveAttribute('href', await card.getAttribute('href'));
+  const href = await card.getAttribute('href');
+  if (!href) throw new Error('Missing lesson link');
+  await expect(replay).toHaveAttribute('href', href);
 });

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { test } from 'vitest';
-import { editLesson, newLesson } from '../../src/practice/lesson.js';
+import { editLesson, newLesson } from '../../src/practice/lesson.ts';
 
 for (const length of [100, 1_000, 10_000]) {
   test(`insert one character after ${length} typed characters`, async ({ bench }) => {

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import { segmentCount } from '../../../src/practice/source.js';
-import { projectSegments, splitSource } from '../../segments.js';
+import { segmentCount } from '../../../src/practice/source.ts';
+import { projectSegments, splitSource } from '../../segments.ts';
 
 it('keeps both ends of a split line separate, including a trailing LF alone', () => {
   const limits = { maxPoints: 4, maxLines: 2 };
@@ -19,10 +19,9 @@ it('keeps both ends of a split line separate, including a trailing LF alone', ()
 });
 
 it('omits only line breaks from the default target when Enter is disabled', () => {
-  const options = { enterLines: 'none', maxPoints: 4 };
-  const parts = splitSource('abc\nlast', options);
+  const parts = splitSource('abc\nlast', { enterLines: 'none', maxPoints: 4 });
   expect(parts.map((part) => part.target)).toEqual(['abc', 'last']);
-  expect(parts[0].display).toBe('abc\n');
+  expect(parts[0]?.display).toBe('abc\n');
 });
 
 it('counts only reachable segments without building a practice projection', () => {

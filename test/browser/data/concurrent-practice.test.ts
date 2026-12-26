@@ -1,10 +1,11 @@
-import { expect, it } from 'vitest';
+import { assert, expect, it } from 'vitest';
+import { score as makeScore } from '../score.ts';
 import {
   clearHistory,
   loadHistory,
   practiceSnapshot,
   commitScores,
-} from '../../../src/data/indexeddb-history.js';
+} from '../../../src/data/indexeddb-history.ts';
 import {
   getSource,
   importSource,
@@ -13,14 +14,15 @@ import {
   listSources,
   resetProgress,
   resizeSource,
-} from '../../../src/data/library.js';
+} from '../../../src/data/library.ts';
 
 it('registers once across racing tabs and keeps the first registration position', async () => {
   const input = { name: 'z.txt', text: 'ab' };
   const options = { limits: { maxPoints: 1, maxLines: 2 } };
   const calls = await Promise.all([importSource(input), importSource(input, options)]);
-  expect(calls.map((result) => result.created).toSorted()).toEqual([false, true]);
+  expect(calls.map((result) => result.created)).toEqual(expect.arrayContaining([false, true]));
   const original = await getSource(calls[0].source.id);
+  assert.isDefined(original);
   for (const call of calls) expect(call.source).toEqual(original);
   const next = await registerSource({ name: 'a.txt', text: 'a' });
   const changed = await resetProgress(original);
@@ -39,7 +41,7 @@ it('recognizes a saved blank lesson even after returning to default Enter rules'
 });
 
 it('matches repository spelling without conflating file paths or commits', async () => {
-  const save = (repo, path) =>
+  const save = (repo: string, path: string) =>
     registerSource({
       name: path,
       text: 'ab',
@@ -53,7 +55,7 @@ it('matches repository spelling without conflating file paths or commits', async
 it('guards progress made after a different tab opened the resize form', async () => {
   const file = await registerSource({ name: 'sample', text: 'ab' });
   const { generation } = await practiceSnapshot(file.id);
-  const score = { id: 'A', fileKey: file.id, revision: file.revision, segment: 0 };
+  const score = { ...makeScore('A', file.id), revision: file.revision };
   await commitScores([score], generation);
   const limits = { maxPoints: 1, maxLines: 1 };
   await expect(resizeSource(file, limits)).rejects.toThrow('confirmation');
@@ -66,7 +68,7 @@ it('guards progress made after a different tab opened the resize form', async ()
 it('rejects late and retried scores after clear without blocking a new attempt', async () => {
   const fileKey = 'example-filter';
   const { generation } = await practiceSnapshot(fileKey);
-  const a = { id: 'A', fileKey, segment: 0 };
+  const a = makeScore('A', fileKey);
   expect(await commitScores([a], generation)).toBe(true);
   await clearHistory();
   expect(await commitScores([a], generation)).toBe(false);

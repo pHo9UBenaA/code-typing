@@ -1,8 +1,13 @@
-import { planSegments } from '../src/practice/options.js';
+import { planSegments, type SyntaxRange } from '../src/practice/options.ts';
+import type { LayoutOptions } from '../src/practice/source.ts';
 
 // Exercise the same lazy projection as the screen, including source ranges
 // with no target, to check that concatenating the display recovers the file.
-export function projectSegments(text, ranges, options) {
+export function projectSegments(
+  text: string,
+  ranges: readonly SyntaxRange[],
+  options?: LayoutOptions
+) {
   const plan = planSegments(text, ranges, options);
   return plan.ranges.map((part) => {
     const { target, runs } = plan.open(part);
@@ -10,4 +15,5 @@ export function projectSegments(text, ranges, options) {
   });
 }
 
-export const splitSource = (text, options) => projectSegments(text, [], options);
+export const splitSource = (text: string, options?: LayoutOptions) =>
+  projectSegments(text, [], options);

@@ -1,12 +1,13 @@
-import { expect, it } from 'vitest';
+import { assert, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { planSegments } from '../../../src/practice/options.js';
+import { planSegments } from '../../../src/practice/options.ts';
 
 it('opens only the chosen source range, preserving its original line and segment numbers', () => {
   const text = '  🐈xy\n   z\n';
   const plan = planSegments(text, [], { maxPoints: 2, maxLines: 1 });
   expect(plan.segments.map(({ sourceIndex }) => sourceIndex)).toEqual([1, 2, 4, 5]);
   const part = plan.segments.at(-2);
+  assert.isDefined(part);
   expect(part).toMatchObject({ firstLine: 2, lastLine: 2 });
   expect(plan.open(part)).toEqual({
     runs: [

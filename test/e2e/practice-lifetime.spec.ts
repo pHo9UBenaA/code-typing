@@ -1,3 +1,4 @@
+import { bounds } from './bounds.ts';
 import { expect, test } from '@playwright/test';
 
 test('clear in another tab cancels partial input and allows a fresh attempt', async ({
@@ -57,7 +58,7 @@ test('edit earlier lines and drag across a warning without counting shifted inpu
   const mac = await page.evaluate(() => navigator.platform.includes('Mac'));
   await field.press(mac ? 'Control+p' : 'ArrowUp');
   await expect(page.locator('.cursor')).toHaveText('c');
-  const box = await page.locator('.wrong').boundingBox();
+  const box = await bounds(page.locator('.wrong'));
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + 1, y);
   await page.mouse.down();
@@ -81,9 +82,15 @@ test('the cursor follows a long wrapped line in both directions', async ({ page 
   await page.keyboard.insertText('a'.repeat(850));
   await expect(page.locator('.cursor')).toBeInViewport();
   await page.keyboard.press('ArrowUp');
-  expect(await page.locator('#entry').evaluate((field) => field.selectionStart)).toBeLessThan(850);
+  const selectionStart = () =>
+    page.locator('#entry').evaluate((field) => {
+      if (!(field instanceof HTMLTextAreaElement))
+        throw new Error('Expected the practice textarea');
+      return field.selectionStart;
+    });
+  expect(await selectionStart()).toBeLessThan(850);
   await page.keyboard.press('ArrowDown');
-  expect(await page.locator('#entry').evaluate((field) => field.selectionStart)).toBe(850);
+  expect(await selectionStart()).toBe(850);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.keyboard.press('Backspace');
   await expect(page.locator('.cursor')).toBeInViewport();

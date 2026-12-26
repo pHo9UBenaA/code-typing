@@ -1,7 +1,7 @@
 import fc from 'fast-check';
-import { expect, it, vi } from 'vitest';
-import { transact } from '../../../src/data/indexeddb-history.js';
-import { checkpointKey, defaultLimits } from '../../../src/practice/source.js';
+import { assert, expect, it, vi } from 'vitest';
+import { transact } from '../../../src/data/indexeddb-history.ts';
+import { checkpointKey, defaultLimits } from '../../../src/practice/source.ts';
 import {
   registerSource,
   resetProgress,
@@ -9,18 +9,21 @@ import {
   listSources,
   forgetSource,
   getSource,
-} from '../../../src/data/library.js';
+} from '../../../src/data/library.ts';
 
-const readBody = (id) => transact('readonly', (store) => store.get(id), 'sourceBodies');
+const readBody = (id: string) =>
+  transact<unknown>('readonly', (store) => store.get(id), 'sourceBodies');
 
 it('lists only metadata and keeps the gzip body separate until deletion', async () => {
   const text = 'const value = 42;\r\n'.repeat(200);
   const source = await registerSource({ name: 'large.js', text });
   const body = await readBody(source.id);
-  expect(body).toBeInstanceOf(ArrayBuffer);
+  assert.instanceOf(body, ArrayBuffer);
   expect(body.byteLength).toBeLessThan(text.length);
   expect(
-    await new Response(new Response(body).body.pipeThrough(new DecompressionStream('gzip'))).text()
+    await new Response(
+      new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))
+    ).text()
   ).toBe(text);
   const compress = vi.spyOn(globalThis, 'CompressionStream');
   const { text: original, ...metadata } = await resizeSource(source, {
@@ -32,9 +35,17 @@ it('lists only metadata and keeps the gzip body separate until deletion', async 
   expect(await listSources()).toEqual([metadata]);
   expect(decompress).not.toHaveBeenCalled();
   decompress.mockRestore();
-  expect((await getSource(source.id)).text).toBe(original);
-  await forgetSource(await getSource(source.id));
+  const restored = await getSource(source.id);
+  assert.isDefined(restored);
+  expect(restored.text).toBe(original);
+  await forgetSource(restored);
   expect(await readBody(source.id)).toBeUndefined();
+});
+
+it('rejects missing lesson bodies instead of treating them as empty text', async () => {
+  const { id } = await registerSource({ name: 'lost.txt', text: 'hello' });
+  await transact('readwrite', (store) => store.delete(id), 'sourceBodies');
+  await expect(getSource(id)).rejects.toThrow('Invalid lesson body');
 });
 
 it('round-trips Unicode, leading BOMs and line endings exactly', async () => {
@@ -42,17 +53,16 @@ it('round-trips Unicode, leading BOMs and line endings exactly', async () => {
     fc.asyncProperty(fc.string({ unit: 'binary' }), async (suffix) => {
       const text = `\uFEFFx\r\n😀\t${suffix}`;
       const { id } = await registerSource({ name: 'unicode.txt', text });
-      expect((await getSource(id)).text).toBe(text);
+      expect((await getSource(id))?.text).toBe(text);
     }),
     { numRuns: 25 }
   );
 });
 
 it('rolls back metadata if writing the body throws', async () => {
-  const put = IDBObjectStore.prototype.put;
-  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (...args) {
-    if (this.name === 'sourceBodies') throw new Error('Body write failed');
-    return put.apply(this, args);
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function (this: IDBObjectStore) {
+    expect(this.name).toBe('sourceBodies');
+    throw new Error('Body write failed');
   });
   await expect(registerSource({ name: 'test.js', text: 'x' })).rejects.toThrow('Body write failed');
   expect(await listSources()).toEqual([]);
@@ -60,10 +70,15 @@ it('rolls back metadata if writing the body throws', async () => {
 
 it('keeps both records if deleting the body fails', async () => {
   const saved = await registerSource({ name: 'test.js', text: 'x' });
-  const remove = IDBObjectStore.prototype.delete;
-  vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (id) {
-    if (this.name === 'sourceBodies') throw new Error('Body delete failed');
-    return remove.call(this, id);
+  const remove = vi.spyOn(IDBObjectStore.prototype, 'delete');
+  remove.mockImplementationOnce(function (this: IDBObjectStore, id: IDBValidKey | IDBKeyRange) {
+    expect(this.name).toBe('sources');
+    const request = this.delete(id);
+    remove.mockImplementationOnce(function (this: IDBObjectStore) {
+      expect(this.name).toBe('sourceBodies');
+      throw new Error('Body delete failed');
+    });
+    return request;
   });
   await expect(forgetSource(saved)).rejects.toThrow('Body delete failed');
   expect(await getSource(saved.id)).toEqual(saved);
@@ -90,7 +105,7 @@ it('rejects a whitespace-only source without creating a saved lesson', async () 
 });
 
 it('accepts a blank lesson with a line break in all-lines mode and counts its Enter-only segment', async () => {
-  const options = { enterLines: 'all' };
+  const options = { enterLines: 'all' } as const;
   const source = await registerSource({ name: 'blank.txt', text: '  \n' }, options);
   expect(source.total).toBe(1);
   await expect(registerSource({ name: 'spaces.txt', text: '\t' }, options)).rejects.toThrow(
@@ -192,8 +207,8 @@ it('preserves the encoded path in existing GitHub checkpoint identities', async 
 
 it('stores snapshots before practice and isolates files and revisions with identical text', async () => {
   const repo = 'https://github.com/example/demo/blob/';
-  const url = (rev, path) => `${repo}${rev.repeat(40)}/${path}`;
-  const add = (rev, path) =>
+  const url = (rev: string, path: string) => `${repo}${rev.repeat(40)}/${path}`;
+  const add = (rev: string, path: string) =>
     registerSource({ name: 'index.js', text: 'x', permalink: url(rev, path) });
   const first = await add('a', 'src/index.js');
   expect((await add('a', 'src/index.js')).id).toBe(first.id);

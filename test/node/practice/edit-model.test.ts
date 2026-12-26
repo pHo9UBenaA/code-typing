@@ -1,10 +1,19 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { editLesson, newLesson } from '../../../src/practice/lesson.js';
+import { editLesson, newLesson, type Lesson } from '../../../src/practice/lesson.ts';
+
+type Model = {
+  target: string;
+  text: string;
+  started: number | null;
+  removed: number;
+  errors: number;
+};
+type Editor = { lesson: Lesson; tick: number };
 
 // The reference editor stores text, not an array of key events. Count inserted
 // characters from the final length and the number of successful deletions.
-function command(edit) {
+function command(edit: string | null): fc.Command<Model, Editor> {
   return {
     check: () => true,
     toString: () => JSON.stringify(edit),
@@ -26,13 +35,14 @@ function command(edit) {
       if (before !== model.text) model.started ??= now;
       actual.lesson = editLesson(actual.lesson, edit, now);
       expect(actual.lesson.text).toBe(model.text);
-      const points = [...model.text];
-      const mismatch = points.findIndex((point, i) => point !== [...model.target][i]);
+      const points = Array.from(model.text);
+      const target = Array.from(model.target);
+      const mismatch = points.findIndex((point, i) => point !== target[i]);
       expect(actual.lesson).toMatchObject({
-        target: [...model.target],
-        length: [...model.text].length,
+        target,
+        length: points.length,
         matched: mismatch < 0 ? points.length : mismatch,
-        inputs: [...model.text].length + 2 * model.removed,
+        inputs: points.length + 2 * model.removed,
         corrections: model.removed,
         mistakes: model.errors,
         started: model.started,
@@ -51,7 +61,7 @@ it('edits arbitrary ranges without splitting code points or changing the origina
       const original = editLesson(newLesson(target.join('')), prefix.join(''), 1);
       const start = left % (prefix.length + 1);
       const end = start + (right % (prefix.length - start + 1));
-      const offset = (index) => prefix.slice(0, index).join('').length;
+      const offset = (index: number) => prefix.slice(0, index).join('').length;
       const edited = editLesson(original, insert.join('') || null, 2, offset(start), offset(end));
       const from = !insert.length && start === end ? Math.max(0, start - 1) : start;
       const expected = prefix.toSpliced(from, end - from, ...insert);
@@ -70,11 +80,11 @@ it('edits arbitrary ranges without splitting code points or changing the origina
 
 it('matches a text editor after every commit, correction and late input', () => {
   const extended = process.env.EXTENDED_TESTS === '1';
-  const target = fc.constantFrom('a', 'ab', '猫🐈', 'a\n');
+  const targets = fc.constantFrom('a', 'ab', '猫🐈', 'a\n');
   const edits = fc.constantFrom(null, '', 'a', 'b', 'ab', '猫🐈', 'ab🐈', '\n');
-  const commands = fc.commands([edits.map(command)], { maxCommands: extended ? 80 : 16 });
+  const sequences = fc.commands([edits.map(command)], { maxCommands: extended ? 80 : 16 });
   fc.assert(
-    fc.property(target, commands, (target, commands) => {
+    fc.property(targets, sequences, (target, commands) => {
       fc.modelRun(
         () => ({
           model: { target, text: '', started: null, errors: 0, removed: 0 },

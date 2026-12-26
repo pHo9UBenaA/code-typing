@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import { splitSource } from '../../segments.js';
-import { checkpointKey, validLimits, defaultLimits } from '../../../src/practice/source.js';
+import { splitSource } from '../../segments.ts';
+import { checkpointKey, validLimits, defaultLimits } from '../../../src/practice/source.ts';
 
 it('requires two positive safe integer limits', () => {
   expect(validLimits(null)).toBe(false);
@@ -21,7 +21,7 @@ it('groups whole lines and retains the final LF', () => {
     [20, 1],
     [21, 2],
     [10000, 500],
-  ]) {
+  ] as const) {
     expect(splitSource('x\n'.repeat(count))).toHaveLength(expected);
   }
   expect(splitSource('x'.repeat(998) + '\ny\n').map((x) => x.target.length)).toEqual([999, 2]);
@@ -29,10 +29,10 @@ it('groups whole lines and retains the final LF', () => {
 
 it('requires one Enter between code lines but none for intervening blank lines, even across segments', () => {
   const text = 'a\n'.repeat(20) + '\n  \t\n  b';
-  const [first, second] = splitSource(text);
-  expect(first.target).toBe('a\n'.repeat(20));
-  expect(second.target).toBe('b');
-  expect(second.display).toBe('\n  \t\n  b');
+  expect(splitSource(text)).toMatchObject([
+    { target: 'a\n'.repeat(20) },
+    { target: 'b', display: '\n  \t\n  b' },
+  ]);
   expect(splitSource('\n \t\n').every((segment) => !segment.target)).toBe(true);
 });
 
@@ -40,14 +40,14 @@ it('fills the character limit without emitting an empty line or segment', () => 
   expect(splitSource('')).toEqual([]);
   const text = 'a\n' + 'z'.repeat(998);
   expect(splitSource(text).map((segment) => segment.target)).toEqual([text]);
-  expect(splitSource('x'.repeat(1000))[0].lastLine).toBe(1);
+  expect(splitSource('x'.repeat(1000))[0]?.lastLine).toBe(1);
 });
 
 it('counts non-BMP characters once and skips only original indentation', () => {
-  const [first, second] = splitSource(' '.repeat(999) + '🐈 x\n');
-  expect(first.target).toBe('🐈');
-  expect(second.target).toBe(' x\n');
-  expect(second.firstLine).toBe(1);
+  expect(splitSource(' '.repeat(999) + '🐈 x\n')).toMatchObject([
+    { target: '🐈' },
+    { target: ' x\n', firstLine: 1 },
+  ]);
   expect(splitSource(' '.repeat(1001)).every((x) => !x.target)).toBe(true);
 });
 
@@ -59,16 +59,19 @@ if (process.env.EXTENDED_TESTS === '1') combinations.push('0000', '1111');
 it.each(combinations)(
   'preserves typing targets across splits (indent, blanks, lines, points: %s)',
   (bits) => {
-    const [typeIndent, allLines, shortLines, shortPoints] = [...bits].map((bit) => bit === '1');
+    const typeIndent = bits[0] === '1';
+    const allLines = bits[1] === '1';
+    const shortLines = bits[2] === '1';
+    const shortPoints = bits[3] === '1';
     const text = '  🐈 x\n \t\n\tend';
-    const options = { typeIndent, enterLines: allLines ? 'all' : 'code' };
+    const options = { typeIndent, enterLines: allLines ? 'all' : 'code' } as const;
     const parts = splitSource(text, {
       ...options,
       maxLines: shortLines ? 1 : 20,
       maxPoints: shortPoints ? 2 : 100,
     });
     const target = parts.map((part) => part.target).join('');
-    expect(target).toBe(splitSource(text, options)[0].target);
+    expect(target).toBe(splitSource(text, options)[0]?.target);
     expect(target).toBe(
       `${typeIndent ? '  ' : ''}🐈 x\n${allLines ? '\n' : ''}${typeIndent ? '\t' : ''}end`
     );
@@ -92,7 +95,7 @@ it('partitions arbitrary source without losing display or target characters', ()
         );
         for (const part of parts) {
           expect(part.lastLine - part.firstLine + 1).toBeLessThanOrEqual(maxLines);
-          expect([...part.display].length).toBeLessThanOrEqual(maxPoints);
+          expect(Array.from(part.display).length).toBeLessThanOrEqual(maxPoints);
         }
       }
     )

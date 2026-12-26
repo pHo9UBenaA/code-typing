@@ -1,26 +1,28 @@
-import { createPageWindow, loadPage } from './load-page.js';
+import { createPageWindow, loadPage } from './load-page.ts';
+import { el, find, required } from './elements.ts';
 import { expect, it, vi } from 'vitest';
-import { loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
-import { registerSource, listSources } from '../../../src/data/library.js';
-import { mountHome } from '../../../src/ui/home/page.jsx';
-import { mountPractice } from '../../../src/ui/practice/page.jsx';
+import { loadHistory, saveResult } from '../../../src/data/indexeddb-history.ts';
+import { registerSource, listSources } from '../../../src/data/library.ts';
+import { mountHome } from '../../../src/ui/home/page.tsx';
+import { mountPractice } from '../../../src/ui/practice/page.tsx';
 
-const el = (id) => document.getElementById(id);
-
-it.each(['index.html', 'lesson.html'])('uses the brand as the only header link on %s', (file) => {
-  loadPage(file);
-  const links = document.querySelectorAll('header a');
-  expect(links).toHaveLength(1);
-  expect(links[0].textContent).toBe('Code / Typing');
-  expect(links[0].getAttribute('href')).toBe('./index.html');
-});
+it.each(['index.html', 'lesson.html'] as const)(
+  'uses the brand as the only header link on %s',
+  (file) => {
+    loadPage(file);
+    const links = document.querySelectorAll('header a');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.textContent).toBe('Code / Typing');
+    expect(links[0]?.getAttribute('href')).toBe('./index.html');
+  }
+);
 
 it('exposes the built-in lesson before storage returns without replacing its link', async () => {
   loadPage('index.html');
   const loading = mountHome(document, '');
-  const sample = document.querySelector('.lesson-card a');
-  expect(sample?.hash).toBe('#example-filter');
-  const progress = sample.querySelector('small');
+  const sample = find('a', find('.lesson-card'));
+  expect(sample.hash).toBe('#example-filter');
+  const progress = find('small', sample);
   expect(progress.style.visibility).toBe('hidden');
   sample.focus();
   await loading;
@@ -31,12 +33,12 @@ it('exposes the built-in lesson before storage returns without replacing its lin
 it('keeps source details separate from the practice link and the source picker', async () => {
   loadPage('index.html');
   await mountHome(document, '');
-  const card = document.querySelector('.lesson-card');
-  expect(card.querySelector('a').textContent).toContain('JavaScript');
-  expect(card.querySelector('a strong').textContent).toBe('Filter an array');
-  expect(card.querySelector('a small').textContent).toBe('Whole lesson: 0 / 1 complete');
+  const card = find('.lesson-card');
+  expect(find('a', card).textContent).toContain('JavaScript');
+  expect(find('a strong', card).textContent).toBe('Filter an array');
+  expect(find('a small', card).textContent).toBe('Whole lesson: 0 / 1 complete');
   expect(card.querySelector('[popover] button')).toBeNull();
-  const info = card.querySelector('.info');
+  const info = find('.info', card);
   expect(info.getAttribute('aria-label')).toBe('Details: Filter an array');
   expect(info.closest('a')).toBeNull();
   expect(el(info.getAttribute('popovertarget')).textContent).toContain('Built-in example');
@@ -63,12 +65,12 @@ it.each([
     });
     loadPage('index.html');
     await mountHome(document, '');
-    const card = el('library').lastElementChild;
-    expect(card.querySelector('a span').textContent).toBe(origin);
-    expect(card.querySelector('[popover] p').textContent).toBe(
+    const card = required(el('library').lastElementChild);
+    expect(find('a span', card).textContent).toBe(origin);
+    expect(find('[popover] p', card).textContent).toBe(
       `Repo: octo/demo\nPath: ${path}\nCommit: ${revision}`
     );
-    expect(card.querySelector('[popover] button').textContent).toBe('Remove lesson');
+    expect(find('[popover] button', card).textContent).toBe('Remove lesson');
   }
 );
 
@@ -80,7 +82,7 @@ it('names a local source and excludes other files and repeated attempts from car
     ['c', id, 1],
     ['d', 'other', 2],
     ['e', id, 2, 'previous'],
-  ]) {
+  ] as const) {
     await saveResult({
       id: key,
       fileKey,
@@ -95,33 +97,32 @@ it('names a local source and excludes other files and repeated attempts from car
   }
   loadPage('index.html');
   await mountHome(document, '');
-  const card = el('library').lastElementChild;
-  expect(card.querySelector('a span').textContent).toBe(`Local file · ${id.slice(3, 10)}`);
-  expect(card.querySelector('[popover] p').textContent).toBe('Local file: index.js');
-  expect(card.querySelector('a small').textContent).toBe('Whole lesson: 2 / 3 complete');
-  expect(el('history').querySelector('a').textContent).toContain('index.js');
-  expect(el('history').querySelector('a').hash).toBe(`#${id}`);
+  const card = required(el('library').lastElementChild);
+  expect(find('a span', card).textContent).toBe(`Local file · ${id.slice(3, 10)}`);
+  expect(find('[popover] p', card).textContent).toBe('Local file: index.js');
+  expect(find('a small', card).textContent).toBe('Whole lesson: 2 / 3 complete');
+  const link = find('a', el('history'));
+  expect(link.textContent).toContain('index.js');
+  expect(link.hash).toBe(`#${id}`);
   expect(el('totals').textContent).toMatch(/^Lessons: 5/);
 });
 
 it('links to a real lesson document and keeps input on the code surface', async () => {
   loadPage('index.html');
   await mountHome(document, '?hl=ja');
-  expect(el('entry')).toBeNull();
-  expect(document.querySelector('.lesson-card a').getAttribute('href')).toBe(
-    './lesson.html?hl=ja#example-filter'
-  );
+  expect(document.getElementById('entry')).toBeNull();
+  expect(find('.lesson-card a').getAttribute('href')).toBe('./lesson.html?hl=ja#example-filter');
   loadPage('lesson.html');
   await mountPractice(document, '?hl=ja', '#example-filter');
   expect(el('workspace').hidden).toBe(false);
-  expect(el('history')).toBeNull();
+  expect(document.getElementById('history')).toBeNull();
   expect(el('home-link').getAttribute('href')).toBe('./index.html?hl=ja');
   expect(el('code').parentElement).toBe(el('entry').parentElement);
   expect(el('entry').getAttribute('aria-label')).toBeTruthy();
 });
 
 it('ignores unknown theme values and responds to system theme changes', async () => {
-  const preference = { matches: true };
+  const preference = { matches: true, onchange: vi.fn<() => void>() };
   vi.stubGlobal('matchMedia', () => preference);
   loadPage('index.html');
   await mountHome(document, '?theme=unknown');
@@ -137,11 +138,7 @@ it('exposes the source shortcut destination and named icon controls', async () =
   await mountHome(document, '');
   expect(el('source-title').getAttribute('tabindex')).toBe('-1');
   expect(el('history-title').hasAttribute('tabindex')).toBe(false);
-  for (const button of [
-    el('settings'),
-    el('theme'),
-    document.querySelector('.lesson-card .info'),
-  ]) {
+  for (const button of [el('settings'), el('theme'), find('.lesson-card .info')]) {
     expect(button.classList.contains('icon-button')).toBe(true);
     expect(button.title).toBe(button.getAttribute('aria-label'));
   }
@@ -157,7 +154,7 @@ it('offers light mode on a dark OS and carries an explicit switch into navigatio
   expect(button.getAttribute('aria-label')).toBe('ライトモードに切り替える');
   button.click();
   expect(button.getAttribute('aria-label')).toBe('ダークモードに切り替える');
-  expect(document.querySelector('.lesson-card a').getAttribute('href')).toBe(
+  expect(find('.lesson-card a').getAttribute('href')).toBe(
     './lesson.html?hl=ja&theme=light#example-filter'
   );
 });
@@ -165,34 +162,36 @@ it('offers light mode on a dark OS and carries an explicit switch into navigatio
 it('refreshes cached history on Back, including when storage is unavailable', async () => {
   const window = createPageWindow();
   const { document } = window;
-  const el = (id) => document.getElementById(id);
+  const frameElement = (id: string) => el(id, document);
   loadPage('index.html', document);
   await mountHome(document, '?hl=ja&theme=dark');
   expect(document.documentElement.dataset.theme).toBe('dark');
-  expect(document.querySelector('.lesson-card a').getAttribute('href')).toBe(
+  expect(find('.lesson-card a', document).getAttribute('href')).toBe(
     './lesson.html?hl=ja&theme=dark#example-filter'
   );
   const restored = () =>
     window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
   await saveResult({ id: 'x', date: 5, elapsed: 0, inputs: 1, mistakes: 0, corrections: 0 });
   window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
-  expect(el('history').children).toHaveLength(0);
+  expect(frameElement('history').children).toHaveLength(0);
   restored();
-  await vi.waitFor(() => expect(el('history').children).toHaveLength(1));
+  await vi.waitFor(() => expect(frameElement('history').children).toHaveLength(1));
   vi.stubGlobal('indexedDB', undefined);
   restored();
-  await vi.waitFor(() => expect(el('totals').textContent).toContain('履歴を読み込めません'));
+  await vi.waitFor(() =>
+    expect(frameElement('totals').textContent).toContain('履歴を読み込めません')
+  );
 });
 
 it('starts a home sample without a file picker or a network request', async () => {
   loadPage('index.html');
   await mountHome(document, '');
-  const sample = document.querySelector('a[href*="#example-"]');
+  const sample = required(document.querySelector<HTMLAnchorElement>('a[href*="#example-"]'));
   expect(sample.pathname).toBe('/lesson.html');
   loadPage('lesson.html');
   vi.stubGlobal('fetch', vi.fn());
   await mountPractice(document, sample.search, sample.hash);
-  expect(el('source')).toBeNull();
+  expect(document.getElementById('source')).toBeNull();
   expect(el('practice').hidden).toBe(false);
   expect(el('code').textContent.length).toBeGreaterThan(0);
   expect(fetch).not.toHaveBeenCalled();
@@ -202,7 +201,7 @@ it('can start a new lesson if a history bookmark no longer exists', async () => 
   loadPage('lesson.html');
   window.history.replaceState(null, '', '/lesson.html#missing');
   try {
-    await import('../../../src/lesson-page.js');
+    await import('../../../src/lesson-page.ts');
   } finally {
     window.history.replaceState(null, '', '/');
   }
@@ -228,12 +227,12 @@ it('removes only the selected snapshot and keeps its history and pinned referenc
   });
   loadPage('index.html');
   await mountHome(document, '');
-  const card = el('library').lastElementChild;
+  const card = required(el('library').lastElementChild);
   expect(el('history').textContent).toContain('1.3 s');
-  expect(card.querySelector('a').textContent).toContain('bbbbbbb');
-  expect(card.querySelector('a').textContent).toContain('1 / 1');
-  expect(card.querySelector('[popover]').textContent).toContain(dir);
-  const remove = card.querySelector('[popover] button');
+  expect(find('a', card).textContent).toContain('bbbbbbb');
+  expect(find('a', card).textContent).toContain('1 / 1');
+  expect(find('[popover]', card).textContent).toContain(dir);
+  const remove = find('[popover] button', card);
   const confirm = vi.fn(() => false);
   vi.stubGlobal('confirm', confirm);
   remove.click();
@@ -251,7 +250,7 @@ it('removes only the selected snapshot and keeps its history and pinned referenc
   await vi.waitFor(() => expect(el('library').children).toHaveLength(1));
   expect(await listSources()).toHaveLength(0);
   expect(document.activeElement).toBe(document.querySelector('.add-shortcut'));
-  expect(el('history').querySelector('a').href).toBe(permalink);
+  expect(find('a', el('history')).href).toBe(permalink);
 });
 
 it('never advertises a snapshot after a failed save', async () => {
@@ -269,7 +268,7 @@ it('orders history by practice time rather than database key', async () => {
     ['a', 2000, 2],
     ['b', 1000, 1],
     ['c', 3000, 3],
-  ]) {
+  ] as const) {
     await saveResult({ id, date, inputs, elapsed: 1000, mistakes: 0, corrections: 0 });
   }
   loadPage('index.html');

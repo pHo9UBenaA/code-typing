@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { modeKey, modeLabel, modeOptions } from '../../../src/practice/mode.js';
-import { applicableMode } from '../../../src/ui/practice/options.js';
-import { translator } from '../../../src/i18n/locale.js';
+import { modeKey, modeLabel, modeOptions } from '../../../src/practice/mode.ts';
+import { applicableMode } from '../../../src/ui/practice/options.ts';
+import { translator } from '../../../src/i18n/locale.ts';
 
 it.each([
   ['javascript', 'comments+terminators'],
@@ -9,7 +9,7 @@ it.each([
   ['python', 'comments'],
   ['quint', 'comments'],
   [null, ''],
-])('keeps supported settings and stable history keys for %s', (language, supported) => {
+] as const)('keeps supported settings and stable history keys for %s', (language, supported) => {
   for (const syntax of ['', 'comments', 'terminators', 'comments+terminators']) {
     for (const enter of ['', 'skip-enter', 'enter-all']) {
       for (const indent of ['', 'type-indent']) {

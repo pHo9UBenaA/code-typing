@@ -1,27 +1,28 @@
 import { h, render } from 'preact';
 import { expect, it, vi } from 'vitest';
-import { mountHome } from '../../../src/ui/home/page.jsx';
-import { mountPractice } from '../../../src/ui/practice/page.jsx';
-import { importLimits, SegmentSettings } from '../../../src/ui/shared/segment-settings.jsx';
-import { loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
-import { getSource, registerSource } from '../../../src/data/library.js';
-import { defaultLimits } from '../../../src/practice/source.js';
-import { translator } from '../../../src/i18n/locale.js';
-import { loadPage } from './load-page.js';
+import { mountHome } from '../../../src/ui/home/page.tsx';
+import { mountPractice } from '../../../src/ui/practice/page.tsx';
+import { importLimits, SegmentSettings } from '../../../src/ui/shared/segment-settings.tsx';
+import { loadHistory, saveResult } from '../../../src/data/indexeddb-history.ts';
+import { getSource, registerSource } from '../../../src/data/library.ts';
+import { defaultLimits } from '../../../src/practice/source.ts';
+import { translator } from '../../../src/i18n/locale.ts';
+import { loadPage } from './load-page.ts';
+import { el, find, required } from './elements.ts';
 
 function editor() {
-  const form = document.querySelector('form.segment-settings');
+  const form = find('form.segment-settings');
   const [lines, characters] = form.querySelectorAll('input');
   return {
     form,
-    lines,
-    characters,
-    save: form.querySelector('button'),
-    status: form.querySelector('[role=status]'),
+    lines: required(lines),
+    characters: required(characters),
+    save: find('button', form),
+    status: find('[role=status]', form),
   };
 }
 
-async function fill(field, value) {
+async function fill(field: HTMLInputElement, value: string) {
   field.value = value;
   field.dispatchEvent(new Event('input', { bubbles: true }));
   await Promise.resolve();
@@ -34,7 +35,7 @@ it.each(['invalid JSON', '{"maxLines":0,"maxPoints":5}'])(
     loadPage('index.html');
     await mountHome(document, '');
     const { form, lines, characters, save, status } = editor();
-    expect(form.querySelector('legend').textContent).toBe('Segment size for new lessons');
+    expect(find('legend', form).textContent).toBe('Segment size for new lessons');
     expect(form.querySelector('.settings-hint')).toBeNull();
     expect([lines.valueAsNumber, characters.valueAsNumber]).toEqual([20, 1000]);
     expect(save.disabled).toBe(true);
@@ -91,7 +92,7 @@ it('previews valid edits and rejects duplicate submissions until a failed save c
     root
   );
   const { form, lines, characters, save, status } = editor();
-  expect(form.querySelector('legend').textContent).toBe('Segment size for this lesson');
+  expect(find('legend', form).textContent).toBe('Segment size for this lesson');
   expect([...form.querySelectorAll('label span')].map((span) => span.textContent)).toEqual([
     'Maximum lines',
     'Maximum characters',
@@ -110,7 +111,7 @@ it('previews valid edits and rejects duplicate submissions until a failed save c
   await fill(characters, '1000');
   await fill(lines, '1');
   expect(form.textContent).toContain('Segments in lesson: 3');
-  expect(form.querySelector('.settings-hint').textContent).toContain('Previous scores are kept.');
+  expect(find('.settings-hint', form).textContent).toContain('Previous scores are kept.');
   expect(save.disabled).toBe(false);
   save.click();
   await Promise.resolve();
@@ -148,7 +149,7 @@ it('confirms even hidden progress before resizing and keeps scores on manual res
   loadPage('lesson.html');
   await mountPractice(document, '', `#${source.id}`);
   const { form, lines, save, status } = editor();
-  const reset = form.querySelector('button[type=button]');
+  const reset = find('button[type=button]', form);
   expect(reset.textContent).toBe('Reset lesson progress');
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   await fill(lines, '2');
@@ -158,14 +159,14 @@ it('confirms even hidden progress before resizing and keeps scores on manual res
   expect(await getSource(source.id)).toEqual(source);
   expect(status.textContent).toBe('');
   await fill(lines, '1');
-  const resetButton = form.querySelector('button[type=button]');
+  const resetButton = find('button[type=button]', form);
   resetButton.click();
   expect(confirm).toHaveBeenCalledTimes(2);
   expect(await getSource(source.id)).toEqual(source);
   confirm.mockReturnValue(true);
   resetButton.click();
   await vi.waitFor(() => expect(status.textContent).toBe('Saved in this browser.'));
-  const updated = await getSource(source.id);
+  const updated = required(await getSource(source.id));
   expect(updated.revision).not.toBe(source.revision);
   expect(updated.limits).toEqual(source.limits);
   expect(await loadHistory()).toEqual([score]);
@@ -175,7 +176,7 @@ it('does not abandon a partial first attempt without confirmation', async () => 
   const file = await registerSource({ name: 'partial.txt', text: 'abc' });
   loadPage('lesson.html');
   await mountPractice(document, '', `#${file.id}`);
-  const input = document.querySelector('#entry');
+  const input = el('entry');
   input.dispatchEvent(
     new InputEvent('beforeinput', { inputType: 'insertText', data: 'a', cancelable: true })
   );
@@ -202,7 +203,7 @@ it('confirms a score saved by another tab after the editor opened', async () => 
   confirm.mockReturnValue(true);
   save.click();
   await vi.waitFor(() => expect(status.textContent).toContain('Saved'));
-  expect((await getSource(file.id)).total).toBe(2);
+  expect((await getSource(file.id))?.total).toBe(2);
 });
 
 it('applies new boundaries to the saved lesson before returning to segment selection', async () => {
@@ -213,10 +214,10 @@ it('applies new boundaries to the saved lesson before returning to segment selec
   await fill(characters, '2');
   save.click();
   await vi.waitFor(() => expect(status.textContent).toBe('Saved in this browser.'));
-  expect(document.querySelector('#practice').hidden).toBe(true);
-  expect(document.querySelector('#progress').textContent).toBe('0 / 2 segments saved');
+  expect(el('practice').hidden).toBe(true);
+  expect(el('progress').textContent).toBe('0 / 2 segments saved');
   expect(save.disabled).toBe(true);
-  document.querySelector('#start').click();
-  expect(document.querySelector('#code').textContent).toBe('ab');
-  expect((await getSource(source.id)).limits).toEqual({ maxLines: 20, maxPoints: 2 });
+  el('start').click();
+  expect(el('code').textContent).toBe('ab');
+  expect((await getSource(source.id))?.limits).toEqual({ maxLines: 20, maxPoints: 2 });
 });

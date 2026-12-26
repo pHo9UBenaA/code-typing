@@ -1,5 +1,6 @@
+import { bounds } from './bounds.ts';
 import { createHash } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const repo = 'https://github.com/octo/demo';
 const api = 'https://api.github.com/repos/octo/demo/';
@@ -7,10 +8,10 @@ const commit = '1'.repeat(40),
   root = '2'.repeat(40),
   folder = '3'.repeat(40);
 const directory = `${repo}/tree/${commit}/src`;
-const names = ['first.js', 'second.js'];
+const names = ['first.js', 'second.js'] as const;
 
-async function serveRepository(page) {
-  const downloads = [];
+async function serveRepository(page: Page) {
+  const downloads: string[] = [];
   const files = names.map((path) => ({
     path,
     type: 'blob',
@@ -54,7 +55,7 @@ async function serveRepository(page) {
   });
   return {
     downloads,
-    advanceTip(sha) {
+    advanceTip: (sha: string) => {
       metadata.set('commits?per_page=1', [{ sha, commit: { tree: { sha: root } } }]);
     },
   };
@@ -74,14 +75,14 @@ test('opening the origin browses again; selecting files preserves the folder', a
   await expect(folder).toHaveAttribute('aria-expanded', 'false');
   await expect(entries.getByRole('checkbox')).toHaveCount(1);
   for (const column of ['.tree-icon', '.tree-name']) {
-    const directoryColumn = await folder.locator(column).boundingBox();
-    const fileColumn = await rootFile.locator(column).boundingBox();
+    const directoryColumn = await bounds(folder.locator(column));
+    const fileColumn = await bounds(rootFile.locator(column));
     expect(directoryColumn.x).toBeCloseTo(fileColumn.x, 1);
   }
-  const checkbox = await rootFile.getByRole('checkbox').boundingBox();
+  const checkbox = await bounds(rootFile.getByRole('checkbox'));
   async function expectCenteredDisclosure() {
-    const triangle = await folder.locator('svg path').boundingBox();
-    const row = await folder.boundingBox();
+    const triangle = await bounds(folder.locator('svg path'));
+    const row = await bounds(folder);
     expect(triangle.x + triangle.width / 2).toBeCloseTo(checkbox.x + checkbox.width / 2, 0);
     expect(triangle.y + triangle.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
   }

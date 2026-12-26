@@ -1,20 +1,20 @@
-import { loadPage } from './load-page.js';
+import { loadPage } from './load-page.ts';
+import { el, find, required } from './elements.ts';
 import { options } from 'preact';
 import { expect, it, vi } from 'vitest';
-import { mountHome } from '../../../src/ui/home/page.jsx';
-import { mountPractice } from '../../../src/ui/practice/page.jsx';
-import { loadHistory } from '../../../src/data/indexeddb-history.js';
+import { mountHome } from '../../../src/ui/home/page.tsx';
+import { mountPractice } from '../../../src/ui/practice/page.tsx';
+import { loadHistory } from '../../../src/data/indexeddb-history.ts';
 
-const el = (id) => document.getElementById(id);
 const repo = 'https://github.com/octo/demo';
 const commit = '1'.repeat(40),
   tree = '2'.repeat(40);
-async function mount(request) {
+async function mount(request: (url: string) => Promise<unknown>) {
   vi.stubGlobal('fetch', request);
   loadPage('index.html');
   await mountHome(document, '?hl=ja');
 }
-async function open(url) {
+async function open(url: string) {
   el('github-url').value = url;
   el('github-form').dispatchEvent(new Event('submit', { cancelable: true }));
   await Promise.resolve();
@@ -43,26 +43,27 @@ it('limits updates to the changed branch and the selection summary in a large tr
       })
     );
   await mount(request);
-  const original = options.diffed;
-  const components = [];
-  const inputs = [];
+  const original = { ...options };
+  const components: string[] = [];
+  const inputs: unknown[] = [];
+  const checkboxes = () => inputs.filter((type) => type === 'checkbox');
   options.diffed = (vnode) => {
-    original?.(vnode);
+    original.diffed?.(vnode);
     if (typeof vnode.type === 'function') components.push(vnode.type.name);
-    if (vnode.type === 'input') inputs.push(vnode);
+    if (vnode.type === 'input') inputs.push('type' in vnode.props ? vnode.props.type : undefined);
   };
   try {
     await open(repo);
     expect(components).not.toContain('History');
-    expect(inputs.filter((input) => input.props.type === 'checkbox')).toHaveLength(1000);
+    expect(checkboxes()).toHaveLength(1000);
     components.length = inputs.length = 0;
-    const folder = el('github-directory').querySelector('button');
+    const folder = find('button', el('github-directory'));
     folder.click();
     await Promise.resolve();
     expect(components).toEqual(['GitHubTree', 'Folder']);
     expect(inputs).toHaveLength(1);
     components.length = inputs.length = 0;
-    el('github-directory').querySelector('label').click();
+    find('label', el('github-directory')).click();
     await Promise.resolve();
     expect(components).toEqual(['Selection']);
     expect(inputs).toHaveLength(0);
@@ -74,13 +75,19 @@ it('limits updates to the changed branch and the selection summary in a large tr
     expect(request).toHaveBeenCalledTimes(2);
     request.mockResolvedValueOnce(new Response(null, { status: 503 }));
     await open(repo);
-    expect(inputs.filter((input) => input.props.type === 'checkbox')).toHaveLength(0);
+    expect(checkboxes()).toHaveLength(0);
     expect(el('notice').textContent).toContain('取得できませんでした');
-    el('github-directory').querySelector('label').click();
+    find('label', el('github-directory')).click();
     await Promise.resolve();
     expect(el('notice').textContent).toBe('');
   } finally {
-    options.diffed = original;
+    if (original.diffed)
+      Object.defineProperty(
+        options,
+        'diffed',
+        required(Object.getOwnPropertyDescriptor(original, 'diffed'))
+      );
+    else delete options.diffed;
   }
 });
 
@@ -89,12 +96,12 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   const sha = new Uint8Array(
     await crypto.subtle.digest('SHA-1', new TextEncoder().encode('blob 5\0' + text))
   ).toHex();
-  const request = vi.fn(async (url) => {
+  const request = vi.fn(async (url: string) => {
     if (url.endsWith('/commits?per_page=1'))
       return Response.json([{ sha: commit, commit: { tree: { sha: tree } } }]);
     if (url.endsWith('/git/commits/' + commit))
       return Response.json({ sha: commit, tree: { sha: tree } });
-    if (url.endsWith(`/git/trees/${tree}?recursive=1`))
+    if (url.endsWith(`/git/trees/${tree}?recursive=1`) || url.endsWith(`/git/trees/${tree}`))
       return Response.json({
         sha: tree,
         truncated: false,
@@ -107,9 +114,9 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   await open(repo);
   expect(el('github-directory').hidden).toBe(false);
   expect(el('github-location').innerText).toBe('octo/demo · 1111111');
-  expect(el('github-directory').querySelector('label').textContent).toBe('demo.html');
+  expect(find('label', el('github-directory')).textContent).toBe('demo.html');
   expect(el('github-select').disabled).toBe(true);
-  el('github-directory').querySelector('label').click();
+  find('label', el('github-directory')).click();
   await Promise.resolve();
   el('github-select').focus();
   el('github-select').click();
@@ -119,11 +126,15 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   expect(el('github-url').value).toBe(repo);
   expect(el('github-directory').hidden).toBe(false);
   expect(el('notice').textContent).toBe('教材を保存しました：demo.html');
-  const card = el('library').lastElementChild;
-  expect(card.querySelector('.lesson-details p').textContent).toBe(
+  const pinned = `${repo}/blob/${commit}/demo.html`;
+  await open(pinned);
+  expect(el('notice').textContent).toContain('登録済み');
+  expect(el('library').children).toHaveLength(2);
+  const card = required(el('library').lastElementChild);
+  expect(find('.lesson-details p', card).textContent).toBe(
     `リポジトリ: octo/demo\nパス: demo.html\nコミット: ${commit}`
   );
-  const hash = card.querySelector('a').hash;
+  const hash = find('a', card).hash;
   loadPage('lesson.html');
   await mountPractice(document, '?hl=ja', hash);
   expect(el('code').textContent).toBe(text);
@@ -131,16 +142,15 @@ it('opens the selected pinned file, treats markup as text, and reopens its versi
   el('entry').dispatchEvent(
     new InputEvent('beforeinput', { inputType: 'insertText', data: text, cancelable: true })
   );
-  const pinned = `${repo}/blob/${commit}/demo.html`;
   await vi.waitFor(() => expect(el('saved').textContent).toContain('保存しました'));
   loadPage('index.html');
   await mountHome(document, '?hl=ja');
-  const reopen = el('history').querySelector('a');
+  const reopen = find('a', el('history'));
   expect(reopen.textContent).toContain('demo.html');
   expect(reopen.pathname).toBe('/lesson.html');
-  expect(el('history').querySelector('a:last-child').href).toBe(pinned);
+  expect(el('history').querySelector<HTMLAnchorElement>('a:last-child')?.href).toBe(pinned);
   const records = await loadHistory();
-  expect(records[0].permalink).toBe(pinned);
+  expect(records[0]?.permalink).toBe(pinned);
   expect(JSON.stringify(records)).not.toContain(text);
   expect(reopen.hash).toBe(hash);
   request.mockClear();
@@ -181,14 +191,15 @@ it('retains unprocessed selections after a partial batch and retries without dow
   await open(repo);
   const directory = el('github-directory');
   expect(directory.querySelector('input')).toBeNull();
-  directory.querySelector('button').click();
+  find('button', directory).click();
   await Promise.resolve();
   const files = [...directory.querySelectorAll('input')];
   expect(files).toHaveLength(3);
   for (const file of files) file.click();
-  files[2].click();
-  expect(files[2].checked).toBe(false);
-  files[2].click();
+  const third = required(files[2]);
+  third.click();
+  expect(third.checked).toBe(false);
+  third.click();
   await Promise.resolve();
   el('github-select').click();
   el('github-form').dispatchEvent(new Event('submit', { cancelable: true }));
@@ -207,7 +218,10 @@ it('retains unprocessed selections after a partial batch and retries without dow
   expect(el('notice').textContent).toContain('2 件追加');
   expect(files.every((file) => !file.checked)).toBe(true);
   expect(
-    request.mock.calls.slice(2).map(([url]) => new URL(url).pathname.split('/').pop())
+    request.mock.calls.slice(2).map(([url]) => {
+      if (typeof url !== 'string') throw new Error('Expected a GitHub URL');
+      return new URL(url).pathname.split('/').pop();
+    })
   ).toEqual(['a.js', 'b.js', 'b.js', 'c.js']);
 });
 
@@ -229,11 +243,11 @@ it('keeps the selected entry available for retry after a slow failure', async ()
   await mount(request);
   await open(`${repo}/tree/${commit}`);
   const directory = el('github-directory');
-  const warning = el('github-location').nextElementSibling;
+  const warning = required(el('github-location').nextElementSibling);
   expect(warning.textContent).toContain('リポジトリが大きいため');
   expect(warning.nextElementSibling).toBe(directory);
-  warning.querySelector('button').click();
-  const folder = directory.querySelector('[aria-expanded]');
+  find('button', warning).click();
+  const folder = find('[aria-expanded]', directory);
   expect(directory.querySelector('input')).toBeNull();
   folder.click();
   await Promise.resolve();
@@ -242,7 +256,7 @@ it('keeps the selected entry available for retry after a slow failure', async ()
   pending.resolve(new Response(null, { status: 503 }));
   await vi.waitFor(() => expect(directory.textContent).toContain('取得できませんでした'));
   expect(el('notice').textContent).toBe('');
-  directory.querySelector('li button:not([aria-expanded])').click();
+  find('li button:not([aria-expanded])', directory).click();
   await vi.waitFor(() => expect(directory.textContent).toContain('選択できる項目がありません'));
   folder.click();
   folder.click();
@@ -270,7 +284,7 @@ it('opens the parent of a pasted folder at the pinned commit and ignores a stale
   await mount(request);
   const origin = `${repo}/tree/${commit}/src`;
   await open(origin);
-  const folder = el('github-directory').querySelector('[aria-expanded]');
+  const folder = find('[aria-expanded]', el('github-directory'));
   folder.click();
   folder.click();
   folder.click();
@@ -279,14 +293,14 @@ it('opens the parent of a pasted folder at the pinned commit and ignores a stale
   el('github-parent').click();
   el('github-parent').blur();
   await vi.waitFor(() => expect(el('github-parent').hidden).toBe(true));
-  expect(request.mock.calls[5][0]).toContain(`/git/commits/${commit}`);
+  expect(request.mock.calls[5]?.[0]).toContain(`/git/commits/${commit}`);
   expect(el('github-url').value).toBe(origin);
   expect(el('github-location').nextElementSibling).toBe(el('github-directory'));
   pending.resolve(new Response(null, { status: 503 }));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(
-    el('github-directory').querySelector('[aria-expanded]').getAttribute('aria-expanded')
-  ).toBe('false');
+  expect(find('[aria-expanded]', el('github-directory')).getAttribute('aria-expanded')).toBe(
+    'false'
+  );
   expect(el('notice').textContent).toBe('');
 });
 

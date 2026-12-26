@@ -1,3 +1,4 @@
+import { bounds } from './bounds.ts';
 import { expect, test } from '@playwright/test';
 
 test('saving new boundaries restarts only progress, even when reverting to a previous size', async ({
@@ -9,8 +10,8 @@ test('saving new boundaries restarts only progress, even when reverting to a pre
   const characters = page.getByLabel('Maximum characters');
   const save = page.getByRole('button', { name: 'Save segment size' });
   await settings.click();
-  const title = await page.locator('#practice-settings legend').first().boundingBox();
-  const checkbox = await page.locator('#skip-comments').boundingBox();
+  const title = await bounds(page.locator('#practice-settings legend').first());
+  const checkbox = await bounds(page.locator('#skip-comments'));
   expect(checkbox.x).toBe(title.x);
   expect(checkbox.y - (title.y + title.height)).toBeGreaterThanOrEqual(8);
   await characters.fill('2');

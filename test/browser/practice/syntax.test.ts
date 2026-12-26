@@ -5,13 +5,15 @@ import javascript from 'tree-sitter-javascript/tree-sitter-javascript.wasm?url';
 import typescript from 'tree-sitter-typescript/tree-sitter-typescript.wasm?url';
 import python from 'tree-sitter-python/tree-sitter-python.wasm?url';
 import quint from 'virtual:tree-sitter-quint.wasm?url';
-import { analyzeSource } from '../../../src/syntax/analyze.js';
-import { lessonLanguage } from '../../../src/syntax/languages.js';
-import { projectSegments } from '../../segments.js';
+import { analyzeSource } from '../../../src/syntax/analyze.ts';
+import { lessonLanguage } from '../../../src/syntax/languages.ts';
+import { projectSegments } from '../../segments.ts';
 
 const grammars = { javascript, typescript, python, quint };
-const analyze = (text, language) => analyzeSource(text, core, grammars[language], language);
-const target = (segments) => segments.map((segment) => segment.target).join('');
+const analyze = (text: string, language: keyof typeof grammars) =>
+  analyzeSource(text, core, grammars[language], language);
+const target = (segments: ReturnType<typeof projectSegments>) =>
+  segments.map((segment) => segment.target).join('');
 
 it.each([
   ['a.mjs', 'javascript'],
@@ -28,7 +30,7 @@ it.each([
   expect(lessonLanguage(name)).toBe(language)
 );
 
-it.each(['javascript', 'typescript'])(
+it.each(['javascript', 'typescript'] as const)(
   'distinguishes statement endings from separators and empty statements in %s',
   async (language) => {
     const text =
@@ -78,7 +80,9 @@ it.each([
 
 it('types original indentation before an omitted comment but skips the comment separator', () => {
   const text = ' /*hint*/ x\n  x /*hint*/\n  /*hint*/\n';
-  const ranges = [...text.matchAll(/\/\*hint\*\//g)].map(({ index }) => [index, index + 8]);
+  const ranges = [...text.matchAll(/\/\*hint\*\//g)].map(
+    ({ index }) => [index, index + 8] as const
+  );
   expect(target(projectSegments(text, ranges, { typeIndent: true, enterLines: 'none' }))).toBe(
     ' x  x'
   );
@@ -90,7 +94,7 @@ it('treats a JS hashbang as a comment but not a hashbang in a string', async () 
   expect(target(projectSegments(text, comments))).toBe('console.log("#!");');
 });
 
-it.each(['javascript', 'typescript'])(
+it.each(['javascript', 'typescript'] as const)(
   'skips a using declaration ending in %s',
   async (language) => {
     const text = 'using x = foo();';

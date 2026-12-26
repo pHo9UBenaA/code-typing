@@ -1,24 +1,25 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createPageWindow, loadPage } from './load-page.js';
-import { mountHome } from '../../../src/ui/home/page.jsx';
-import { mountPractice } from '../../../src/ui/practice/page.jsx';
-import { clearHistory, loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
-import { registerSource } from '../../../src/data/library.js';
-import { loadRanges } from '../../../src/syntax/load.js';
-vi.mock('../../../src/syntax/load.js', () => ({ loadRanges: vi.fn() }));
+import { createPageWindow, loadPage } from './load-page.ts';
+import { el, required, find } from './elements.ts';
+import type { Analysis } from '../../../src/syntax/analyze.ts';
+import { mountHome } from '../../../src/ui/home/page.tsx';
+import { mountPractice } from '../../../src/ui/practice/page.tsx';
+import { clearHistory, loadHistory, saveResult } from '../../../src/data/indexeddb-history.ts';
+import { registerSource } from '../../../src/data/library.ts';
+import { loadRanges } from '../../../src/syntax/load.ts';
+vi.mock('../../../src/syntax/load.ts', () => ({ loadRanges: vi.fn() }));
 beforeEach(() => {
   vi.mocked(loadRanges).mockReset();
   localStorage.setItem('code-typing:practice-mode', '');
 });
-const el = (id) => document.getElementById(id);
-async function mount(name, text) {
+async function mount(name: string, text: string) {
   const source = await registerSource({ name, text });
   loadPage('lesson.html');
   await mountPractice(document, '', `#${source.id}`);
   el('stop').click();
   return source;
 }
-async function toggle(option) {
+async function toggle(option: string) {
   el(option).click();
   await vi.waitFor(() => expect(el('options-notice').textContent).not.toBe('Analyzing syntax…'));
 }
@@ -43,7 +44,7 @@ it.each([
     expect(el('code').textContent).toBe(text);
     type(target);
     await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
-    expect((await loadHistory())[0].inputs).toBe(target.length);
+    expect((await loadHistory())[0]?.inputs).toBe(target.length);
     expect(loadRanges).not.toHaveBeenCalled();
     el('finish').click();
     await toggle(enter === 'code' ? 'enter-none' : 'enter-code');
@@ -51,7 +52,7 @@ it.each([
   }
 );
 
-function type(text) {
+function type(text: string) {
   el('entry').dispatchEvent(
     new InputEvent('beforeinput', { inputType: 'insertText', data: text, cancelable: true })
   );
@@ -75,7 +76,7 @@ it('ignores unrelated fields in an existing lesson’s segment limits', async ()
 it('applies deferred settings to the next attempt after another tab clears history', async () => {
   const source = await registerSource({ name: 'clear.js', text: '// note\nx' });
   loadPage('lesson.html');
-  const practice = await mountPractice(document, '', `#${source.id}`);
+  const practice = required(await mountPractice(document, '', `#${source.id}`));
   vi.mocked(loadRanges).mockResolvedValue({ comments: [[0, 7]], terminators: [] });
   el('skip-comments').click();
   expect(loadRanges).not.toHaveBeenCalled();
@@ -92,7 +93,7 @@ it('applies deferred settings to the next attempt after another tab clears histo
 it('loads syntax on demand and reuses ranges across both independent options', async () => {
   const source = await mount('emoji.ts', '// 🐈\nx;');
   expect(loadRanges).not.toHaveBeenCalled();
-  const pending = Promise.withResolvers();
+  const pending = Promise.withResolvers<Analysis>();
   vi.mocked(loadRanges).mockReturnValueOnce(pending.promise);
   el('skip-comments').click();
   expect(el('start').disabled).toBe(true);
@@ -103,7 +104,7 @@ it('loads syntax on demand and reuses ranges across both independent options', a
   await toggle('skip-terminators');
   el('start').click();
   expect(el('code').textContent).toBe(source.text);
-  expect(el('code').querySelector('.cursor').textContent).toBe('x');
+  expect(find('.cursor', el('code')).textContent).toBe('x');
   el('entry').dispatchEvent(
     new InputEvent('beforeinput', { inputType: 'insertText', data: 'x', cancelable: true })
   );
@@ -115,7 +116,7 @@ it('loads syntax on demand and reuses ranges across both independent options', a
   await toggle('skip-comments');
   expect(el('progress').textContent).toBe('1 / 1 segments saved');
   el('start').click();
-  expect(el('code').querySelector('.cursor').textContent).toBe('/');
+  expect(find('.cursor', el('code')).textContent).toBe('/');
   el('stop').click();
   await toggle('skip-comments');
   expect(el('progress').textContent).toBe('1 / 1 segments saved');
@@ -136,13 +137,13 @@ it('loads syntax on demand and reuses ranges across both independent options', a
   expect(el('totals').textContent).toContain(
     'Skip comments and statement semicolons: Lessons: 1 · Inputs: 1'
   );
-  expect(el('history').firstElementChild.textContent).toContain(
+  expect(el('history').firstElementChild?.textContent).toContain(
     'Skip comments and statement semicolons'
   );
 });
 it('uses the latest settings if preferences change while syntax analysis is pending', async () => {
   await mount('lesson.js', '// note\nx;');
-  const pending = Promise.withResolvers();
+  const pending = Promise.withResolvers<Analysis>();
   vi.mocked(loadRanges).mockReturnValueOnce(pending.promise);
   el('skip-comments').click();
   await vi.waitFor(() => expect(loadRanges).toHaveBeenCalledTimes(1));
@@ -152,13 +153,13 @@ it('uses the latest settings if preferences change while syntax analysis is pend
   await vi.waitFor(() => expect(el('start').disabled).toBe(false));
   el('start').click();
   expect(el('active-segment').textContent).toBe('1/1 · lines 1–2 · Skip statement semicolons');
-  expect(el('code').querySelector('.cursor').textContent).toBe('/');
+  expect(find('.cursor', el('code')).textContent).toBe('/');
   expect(loadRanges).toHaveBeenCalledTimes(1);
 });
 
 it('discards projected segments if skipping is turned off during analysis', async () => {
   await mount('lesson.js', '// note\nx;');
-  const pending = Promise.withResolvers();
+  const pending = Promise.withResolvers<Analysis>();
   vi.mocked(loadRanges).mockReturnValueOnce(pending.promise);
   el('skip-comments').click();
   await vi.waitFor(() => expect(loadRanges).toHaveBeenCalledTimes(1));
@@ -168,11 +169,11 @@ it('discards projected segments if skipping is turned off during analysis', asyn
   await new Promise((resolve) => setTimeout(resolve, 0));
   el('start').click();
   expect(el('active-segment').textContent).toBe('1/1 · lines 1–2');
-  expect(el('code').querySelector('.cursor').textContent).toBe('/');
+  expect(find('.cursor', el('code')).textContent).toBe('/');
 });
 
 it('uses newly saved preferences from the next source segment without rewriting the result', async () => {
-  const { text } = await mount('lesson.js', ['a;', ...Array(19).fill(''), 'b;'].join('\n'));
+  const { text } = await mount('lesson.js', ['a;', ...Array<string>(19).fill(''), 'b;'].join('\n'));
   vi.mocked(loadRanges).mockResolvedValueOnce({
     comments: [],
     terminators: [
@@ -187,7 +188,7 @@ it('uses newly saved preferences from the next source segment without rewriting 
   expect(loadRanges).not.toHaveBeenCalled();
   type(';\n');
   await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
-  expect((await loadHistory())[0].mode).toBeUndefined();
+  expect(required((await loadHistory())[0]).mode).toBeUndefined();
   el('next').click();
   await vi.waitFor(() =>
     expect(el('active-segment').textContent).toBe('2/2 · lines 21–21 · Skip statement semicolons')
@@ -203,7 +204,7 @@ it('uses newly saved preferences from the next source segment without rewriting 
 
 it('prepares the new mode on stop but does not steal focus from settings during analysis', async () => {
   await mount('lesson.js', 'x;');
-  const pending = Promise.withResolvers();
+  const pending = Promise.withResolvers<Analysis>();
   vi.mocked(loadRanges).mockReturnValueOnce(pending.promise);
   el('start').click();
   el('skip-terminators').click();
@@ -234,13 +235,13 @@ it.each([
     new InputEvent('beforeinput', { inputType: 'insertText', data: target, cancelable: true })
   );
   await vi.waitFor(() => expect(el('saved').textContent).toBe('Saved in this browser.'));
-  const [row] = await loadHistory();
+  const row = required((await loadHistory())[0]);
   expect(row.fileKey).toBe(source.id);
   expect(row.mode).toBe(mode);
-  expect(row.inputs).toBe([...target].length);
+  expect(row.inputs).toBe(Array.from(target).length);
   loadPage('index.html');
   await mountHome(document, '');
-  expect(el('library').lastElementChild.querySelector('small').textContent).toBe(
+  expect(find('small', required(el('library').lastElementChild)).textContent).toBe(
     'Whole lesson: 1 / 1 complete'
   );
   if (mode) expect(el('history').textContent).toContain(label);
@@ -268,21 +269,21 @@ it('removes a fully skipped segment from numbering without treating the whole fi
   expect(el('segment').selectedIndex).toBe(0);
   loadPage('index.html');
   await mountHome(document, '');
-  expect(el('library').lastElementChild.textContent).toContain('Whole lesson: 1 / 2 complete');
+  expect(el('library').lastElementChild?.textContent).toContain('Whole lesson: 1 / 2 complete');
 });
 
 it('restores the visible settings after Back and synchronizes them when storage changes', async () => {
   const view = createPageWindow();
   loadPage('index.html', view.document);
   await mountHome(view.document, '');
-  const comments = view.document.getElementById('skip-comments');
-  const terminators = view.document.getElementById('skip-terminators');
+  const comments = el('skip-comments', view.document);
+  const terminators = el('skip-terminators', view.document);
   expect([comments.checked, terminators.checked]).toEqual([false, false]);
   view.localStorage.setItem('code-typing:practice-mode', 'comments');
-  view.dispatchEvent(Object.assign(new view.Event('pageshow'), { persisted: true }));
+  view.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
   expect([comments.checked, terminators.checked]).toEqual([true, false]);
   view.localStorage.clear();
-  view.dispatchEvent(new view.StorageEvent('storage', { key: null }));
+  view.dispatchEvent(new StorageEvent('storage', { key: null }));
   expect([comments.checked, terminators.checked]).toEqual([true, true]);
 });
 
@@ -298,7 +299,7 @@ it('allows practice when browser storage denies access to preferences', async ()
     await mount('lesson.js', 'x;');
     expect(el('skip-terminators').checked).toBe(true);
     await toggle('skip-comments');
-    expect(el('practice-settings').querySelector('[role="status"]').textContent).toBe(
+    expect(find('[role="status"]', el('practice-settings')).textContent).toBe(
       'Could not save practice settings in this browser.'
     );
     el('start').click();

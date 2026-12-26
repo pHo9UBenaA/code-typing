@@ -1,5 +1,33 @@
 import { expect, it, vi } from 'vitest';
-import { clearHistory, loadHistory, saveResult } from '../../../src/data/indexeddb-history.js';
+import {
+  clearHistory,
+  loadHistory,
+  saveResult,
+  practiceSnapshot,
+  transact,
+} from '../../../src/data/indexeddb-history.ts';
+import { getSource, listSources } from '../../../src/data/library.ts';
+
+it('rejects corrupt records before exposing them to the practice view', async () => {
+  await transact(
+    'readwrite',
+    (store) =>
+      store.put({
+        id: 'a',
+        order: 1,
+        name: 'sample',
+        total: 1,
+        limits: { maxLines: 1, maxPoints: 0 },
+      }),
+    'sources'
+  );
+  await expect(getSource('a')).rejects.toThrow('Invalid stored lesson');
+  await expect(listSources()).rejects.toThrow('Invalid lesson library');
+  await transact('readwrite', (store) => store.put({ id: 'b', inputs: '1' }));
+  await expect(loadHistory()).rejects.toThrow('Invalid lesson history');
+  await transact('readwrite', (store) => store.put(42, 'generation'), 'state');
+  await expect(practiceSnapshot('c')).rejects.toThrow('Invalid history generation');
+});
 
 it('retries idempotently and clears results with their checkpoints', async () => {
   const row = { id: 'one', fileKey: 'v1:key', segment: 1 };
@@ -11,9 +39,11 @@ it('retries idempotently and clears results with their checkpoints', async () =>
 });
 
 it('does not report a write as saved when its transaction later aborts', async () => {
-  const put = IDBObjectStore.prototype.put;
-  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (row) {
-    const request = put.call(this, row);
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function (
+    this: IDBObjectStore,
+    row: unknown
+  ) {
+    const request = this.put(row);
     request.onsuccess = () => this.transaction.abort();
     return request;
   });
@@ -21,8 +51,8 @@ it('does not report a write as saved when its transaction later aborts', async (
   expect(await loadHistory()).toEqual([]);
 });
 
-const opened = (request) =>
-  new Promise((resolve, reject) => {
+const opened = (request: IDBOpenDBRequest) =>
+  new Promise<IDBDatabase>((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error('Unexpected open connection'));

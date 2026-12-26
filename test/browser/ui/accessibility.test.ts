@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
-import { mountHome } from '../../../src/ui/home/page.jsx';
-import { mountPractice } from '../../../src/ui/practice/page.jsx';
-import { loadPage } from './load-page.js';
+import { mountHome } from '../../../src/ui/home/page.tsx';
+import { mountPractice } from '../../../src/ui/practice/page.tsx';
+import { loadPage } from './load-page.ts';
+import { el, find, required } from './elements.ts';
 
 it.each(['home', 'practice'])('keeps names and instructions for the %s controls', async (page) => {
   if (page === 'home') {
@@ -20,27 +21,21 @@ it.each(['home', 'practice'])('keeps names and instructions for the %s controls'
     ).toBeTruthy();
   }
   for (const control of document.querySelectorAll('[aria-describedby]')) {
-    for (const id of control.getAttribute('aria-describedby').split(' ')) {
+    for (const id of required(control.getAttribute('aria-describedby')).split(' ')) {
       expect(document.getElementById(id)?.textContent.trim(), `${control.id}: ${id}`).toBeTruthy();
     }
   }
-  const settings = document.getElementById('practice-settings');
-  expect(settings.querySelector('legend').textContent).toBe('Practice settings');
-  const hint = settings.querySelector('.settings-hint').textContent;
+  const settings = el('practice-settings');
+  expect(find('legend', settings).textContent).toBe('Practice settings');
+  const hint = find('.settings-hint', settings).textContent;
   expect(hint).toContain('next time you start practice');
   expect(hint).toContain('Skip comments: JavaScript, TypeScript, Python, Quint.');
   expect(hint).toContain('Skip statement semicolons: JavaScript, TypeScript.');
   if (page === 'home') {
-    expect(document.getElementById('source-title').textContent).toBe('Add a lesson');
-    expect(document.querySelector('#github-controls p').textContent).toContain(
-      'contacts GitHub directly'
-    );
+    expect(el('source-title').textContent).toBe('Add a lesson');
+    expect(find('#github-controls p').textContent).toContain('contacts GitHub directly');
   } else {
-    expect(document.getElementById('workspace').getAttribute('aria-label')).toBe(
-      'Practice workspace'
-    );
-    expect(document.getElementById('entry').getAttribute('aria-label')).toBe(
-      'Type the highlighted code'
-    );
+    expect(el('workspace').getAttribute('aria-label')).toBe('Practice workspace');
+    expect(el('entry').getAttribute('aria-label')).toBe('Type the highlighted code');
   }
 });

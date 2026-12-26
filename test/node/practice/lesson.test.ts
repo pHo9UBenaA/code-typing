@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import { newLesson, editLesson } from '../../../src/practice/lesson.js';
+import { newLesson, editLesson } from '../../../src/practice/lesson.ts';
 
 it('counts committed edits through the first full match', () => {
   let lesson = newLesson('ab');
@@ -43,9 +43,9 @@ it('counts corrections independently of mistakes for arbitrary Unicode targets',
       lesson = editLesson(lesson, target + '!', 3);
       expect(lesson).toMatchObject({
         complete: true,
-        corrections: [...target].length,
+        corrections: Array.from(target).length,
         mistakes: 0,
-        inputs: 3 * [...target].length + 1,
+        inputs: 3 * Array.from(target).length + 1,
       });
     })
   );

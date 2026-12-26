@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { fileProgress, historyTotals, wordsPerMinute } from '../../../src/practice/progress.js';
+import { fileProgress, historyTotals, wordsPerMinute } from '../../../src/practice/progress.ts';
 
 it('measures completed text, not extra keystrokes, in five-character words', () => {
   expect(wordsPerMinute({ inputs: 17, corrections: 1, elapsed: 30_000 })).toBe(6);
@@ -11,13 +11,13 @@ it('shares completions across modes without counting hidden or previous segments
   fc.assert(
     fc.property(fc.array(fc.boolean()), fc.array(fc.nat(30)), (visible, attempts) => {
       const segments = visible.flatMap((show, sourceIndex) => (show ? [{ sourceIndex }] : []));
-      const records = attempts.map((segment) => ({
+      const current = attempts.map((segment) => ({
         fileKey: 'a',
         revision: 'new',
         mode: 'comments',
         segment,
       }));
-      records.push({ fileKey: 'a', revision: 'old', segment: 0 });
+      const records = [...current, { fileKey: 'a', revision: 'old', segment: 0 }];
       const done = segments.map(({ sourceIndex }) => attempts.includes(sourceIndex));
       const source = { id: 'a', revision: 'new' };
       const progress = fileProgress(records, source, segments);
