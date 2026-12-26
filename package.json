@@ -40,13 +40,17 @@
   "devDependencies": {
     "@mizchi/mutator": "catalog:",
     "@playwright/test": "catalog:",
+    "@types/emscripten": "catalog:",
+    "@types/node": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "fast-check": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-plugin-react-doctor": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "playwright": "catalog:",
+    "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },

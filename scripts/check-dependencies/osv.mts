@@ -14,11 +14,12 @@ const batchSize = 100;
 const maxPages = 100;
 const maxPageTokenLength = 4096;
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
 const requireObject = (value: unknown): Record<string, unknown> => {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('Expected a JSON object');
-  }
-  return value as Record<string, unknown>;
+  if (!isObject(value)) throw new Error('Expected a JSON object');
+  return value;
 };
 
 const requireArray = (value: unknown): unknown[] => {
@@ -137,8 +138,8 @@ const scanBatch = async (
     if (page >= maxPages) throw new Error('Too many OSV pages');
     const results = await queryOsv(pending, signal, request);
     const next: OsvQuery[] = [];
-    for (const [index, value] of results.entries()) {
-      const query = pending[index];
+    for (const [index, query] of pending.entries()) {
+      const value = results[index];
       const identity = `${query.package.name}@${query.version}`;
       const { ids, nextPageToken } = parseOsvResult(value);
       for (const id of ids) findings.add(`${identity}: ${escapeLogText(id)}`);

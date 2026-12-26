@@ -3,11 +3,11 @@ import { execFile, execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 
 const root = resolve(import.meta.dirname, '../..');
 
-function stagedCommitFixture(t) {
+function stagedCommitFixture(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), 'code-typing-commit-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   for (const path of [
@@ -20,6 +20,7 @@ function stagedCommitFixture(t) {
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
     'scripts',
+    'tsconfig.json',
   ]) {
     cpSync(join(root, path), join(cwd, path), { recursive: true });
   }
@@ -29,10 +30,10 @@ function stagedCommitFixture(t) {
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
   };
-  const options = { cwd, env, encoding: 'utf8' };
-  const git = (...args) => execFileSync('git', args, options);
+  const options = { cwd, env, encoding: 'utf8' } as const;
+  const git = (...args: string[]) => execFileSync('git', args, options);
   const commit = () =>
-    new Promise((resolve) => {
+    new Promise<{ status: number | string | null | undefined; output: string }>((resolve) => {
       execFile('git', ['commit', '-m', 'Check staged files'], options, (error, stdout, stderr) => {
         resolve({ status: error ? error.code : 0, output: stdout + stderr });
       });
@@ -51,7 +52,7 @@ function stagedCommitFixture(t) {
 
 const fixed = 'export const example = 1;\n';
 
-async function rejectUnstagedFix(t, staged, ...diagnostics) {
+async function rejectUnstagedFix(t: TestContext, staged: string, ...diagnostics: string[]) {
   const { source, git, commit } = stagedCommitFixture(t);
   writeFileSync(source, staged);
   git('add', '.');
@@ -64,23 +65,38 @@ async function rejectUnstagedFix(t, staged, ...diagnostics) {
   return { git, commit };
 }
 
-test('git commit checks the index, not unstaged fixes', { concurrency: true }, async (t) => {
+await test('git commit checks the index, not unstaged fixes', { concurrency: true }, async (t) => {
   await Promise.all([
-    t.test('checks staged Preact hooks alongside the default lint rules', (caseTest) =>
-      rejectUnstagedFix(
+    t.test('rejects file-wide suppressions even when they hide a violation', async (caseTest) => {
+      await rejectUnstagedFix(
         caseTest,
-        `import { useState } from 'preact/hooks';
+        ['/*', 'oxlint-disable', '*/'].join(' ') + '\nexport const example: any = 1;\n',
+        'Remove lint and format suppression directives.'
+      );
+    }),
+    t.test(
+      'checks staged TypeScript and Preact alongside the default lint rules',
+      async (caseTest) => {
+        await rejectUnstagedFix(
+          caseTest,
+          `import { useState } from 'preact/hooks';
 
 const unused = 1;
+export const title: string = 1;
+export const parse = (value: any) => value.name;
 export function useRows(rows: string[]) {
   if (rows.length) return useState(rows.map(String));
   return null;
 }
 ${fixed}`,
-        'no-unused-vars',
-        'rules-of-hooks',
-        'rerender-lazy-state-init'
-      )
+          'no-unused-vars',
+          'TS2322',
+          'no-explicit-any',
+          'no-unsafe-member-access',
+          'rules-of-hooks',
+          'rerender-lazy-state-init'
+        );
+      }
     ),
     t.test('rejects a failing staged test, then commits the staged repair', async (caseTest) => {
       const { git, commit } = await rejectUnstagedFix(
