@@ -21,11 +21,11 @@
     "setup:betterleaks": "bash scripts/install-betterleaks.sh",
     "bench": "vitest bench --run --project \"node (bench)\" --reporter=verbose",
     "test": "vitest run --coverage",
-    "test:conformance": "vitest run test/browser/data/progress-model.test.js",
+    "test:conformance": "vitest run test/browser/data/progress-model.test.ts",
     "test:formal": "bash test/formal/check.sh pnpm run test:conformance",
     "test:extended": "EXTENDED_TESTS=1 bash test/formal/check.sh vitest run --coverage",
     "verify": "pnpm run ci && pnpm run check:actions && pnpm run check:secrets && pnpm run test:hook && pnpm run check:dependencies && pnpm run test:extended && pnpm run bench && pnpm run test:e2e && pnpm run test:mutation",
-    "test:hook": "node --test test/integration/pre-commit.mjs",
+    "test:hook": "node --test test/integration/pre-commit.mts",
     "test:vitest": "vitest run",
     "test:e2e": "playwright test",
     "test:mutation": "mutator"

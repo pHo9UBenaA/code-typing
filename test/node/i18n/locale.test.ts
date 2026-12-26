@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import { languageFromQuery, translator } from '../../../src/i18n/locale.js';
+import { languageFromQuery, translator } from '../../../src/i18n/locale.ts';
 import japanese from '../../../src/i18n/ja.json';
 import { globSync, readFileSync } from 'node:fs';
 
@@ -26,7 +26,7 @@ it('never treats an arbitrary query value as a module or locale name', () => {
 });
 
 it('covers literal UI labels and source errors and preserves each interpolation field', () => {
-  const modules = globSync('src/**/*.{js,jsx}')
+  const modules = globSync('src/**/*.{js,jsx,ts,tsx}')
     .map((file) => readFileSync(file, 'utf8'))
     .join('\n');
   const labels = [...modules.matchAll(/\b(?:t|new SourceError)\(\s*'([^']+)'/g)].map(

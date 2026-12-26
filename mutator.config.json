@@ -3,10 +3,10 @@
   "include": ["scripts/check-dependencies/osv.mts", "src/**/*.{ts,tsx,js,jsx,mts,mjs}"],
   "thresholds": { "break": 90, "low": 90, "high": 95 },
   "critical": [
-    "src/practice/lesson.js",
-    "src/practice/progress.js",
-    "src/data/drive-sync.js",
-    "src/data/library.js",
-    "src/data/local-file.js"
+    "src/practice/lesson.ts",
+    "src/practice/progress.ts",
+    "src/data/drive-sync.ts",
+    "src/data/library.ts",
+    "src/data/local-file.ts"
   ]
 }

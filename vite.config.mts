@@ -60,7 +60,7 @@ export default defineConfig({
           name: 'browser',
           provide: { progressTraces: progressTraces(process.env.QUINT_TRACES) },
           include: ['test/browser/**/*.test.{js,ts}'],
-          setupFiles: ['test/browser/setup.js'],
+          setupFiles: ['test/browser/setup.ts'],
           browser: {
             enabled: true,
             headless: true,
