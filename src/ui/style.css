@@ -127,9 +127,18 @@ input[type='number'],
 .header-controls button:hover {
   color: var(--accent);
 }
-.header-controls svg {
-  inline-size: 1.25em;
-  block-size: 1.25em;
+.octicon {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+}
+.octicon svg {
+  inline-size: 1em;
+  block-size: 1em;
+  fill: currentColor;
+}
+.header-controls .octicon {
+  font-size: 1.25em;
 }
 .file-picker {
   display: inline-block;
@@ -507,7 +516,7 @@ legend {
   border-radius: 0.5rem;
   background: color-mix(in srgb, var(--warning) 9%, var(--surface));
 }
-.tree-warning > span:first-child {
+.tree-warning > .octicon {
   font-size: 1.4rem;
   color: var(--warning);
 }
@@ -542,12 +551,15 @@ legend {
 .tree-row:hover {
   background: var(--bg);
 }
-.tree-row > :first-child {
-  text-align: center;
-  margin: 0;
-  inline-size: var(--tree-control);
+.tree-row > .octicon {
+  font-size: var(--tree-control);
+}
+.tree-row[aria-expanded='true'] > .octicon {
+  rotate: 90deg;
 }
 .tree-row input {
+  margin: 0;
+  inline-size: var(--tree-control);
   block-size: var(--tree-control);
   accent-color: var(--accent);
 }

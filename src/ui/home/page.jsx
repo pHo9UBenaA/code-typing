@@ -8,6 +8,7 @@ import { modeLabel, modeOptions } from '../../practice/mode.js';
 import { SourceError } from '../../practice/source.js';
 import { importLimits, importLimitsKey, saveImportLimits } from '../shared/segment-settings.jsx';
 import { SectionHeading } from '../shared/section-heading.jsx';
+import { octicon } from '../shared/octicon.jsx';
 import { LessonCard } from '../shared/lesson-cards.jsx';
 import { createPicker, SourcePicker } from './source-picker.jsx';
 
@@ -117,7 +118,7 @@ export function mountHome(document, search) {
           <div class="library-heading">
             <h1 id="title">{t('Lessons')}</h1>
             <a class="add-shortcut" href="#source-title">
-              <span>{t('Add a lesson')}</span> <span aria-hidden="true">↓</span>
+              <span>{t('Add a lesson')}</span> {octicon('arrowDown')}
             </a>
           </div>
           <ul id="library">

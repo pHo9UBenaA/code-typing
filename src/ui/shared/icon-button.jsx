@@ -1,4 +1,6 @@
-export function IconButton({ label, children, class: variant, ...buttonProps }) {
+import { octicon } from './octicon.jsx';
+
+export function IconButton({ label, icon, class: variant, ...buttonProps }) {
   return (
     <button
       type="button"
@@ -7,7 +9,7 @@ export function IconButton({ label, children, class: variant, ...buttonProps }) 
       title={label}
       {...buttonProps}
     >
-      {children}
+      {octicon(icon)}
     </button>
   );
 }

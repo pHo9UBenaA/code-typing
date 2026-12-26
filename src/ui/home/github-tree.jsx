@@ -1,4 +1,5 @@
 import { IconButton } from '../shared/icon-button.jsx';
+import { octicon } from '../shared/octicon.jsx';
 import { usePickerView } from './use-picker-view.js';
 
 export function TreeWarning({ picker, t }) {
@@ -6,15 +7,13 @@ export function TreeWarning({ picker, t }) {
   if (!picker.warning) return null;
   return (
     <div class="tree-warning" role="status">
-      <span aria-hidden="true">⚠︎</span>
+      {octicon('alert')}
       <span>
         {t(
           'This repository is too large to load at once. Directories will load as you expand them.'
         )}
       </span>
-      <IconButton label={t('Dismiss warning')} onClick={picker.dismiss}>
-        ×
-      </IconButton>
+      <IconButton icon="x" label={t('Dismiss warning')} onClick={picker.dismiss} />
     </div>
   );
 }
@@ -30,7 +29,7 @@ function Folder({ folder, picker, t }) {
         aria-expanded={expanded}
         onClick={() => picker.toggle(folder)}
       >
-        <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+        {octicon('triangleRight')}
         <span class="tree-icon" aria-hidden="true" />
         <span class="tree-name">{folder.name}</span>
       </button>

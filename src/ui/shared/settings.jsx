@@ -2,7 +2,6 @@ import { modeKey, modeOptions } from '../../practice/mode.js';
 import { languages } from '../../syntax/languages.js';
 import { SegmentSettings } from './segment-settings.jsx';
 import { IconButton } from './icon-button.jsx';
-import gear from '../icons/gear.svg?raw';
 
 const languageNames = (feature) =>
   Object.values(languages)
@@ -63,13 +62,7 @@ export function Settings({ settings, t }) {
   const title = t('Practice settings');
   return (
     <>
-      <IconButton
-        id="settings"
-        popovertarget="practice-settings"
-        label={title}
-        // oxlint-disable-next-line react-doctor/no-danger -- The icon is a static SVG import bundled at build time.
-        dangerouslySetInnerHTML={{ __html: gear }}
-      />
+      <IconButton id="settings" popovertarget="practice-settings" label={title} icon="gear" />
       <div id="practice-settings" class="anchored-panel settings-panel" popover="auto">
         <fieldset>
           <legend>{title}</legend>

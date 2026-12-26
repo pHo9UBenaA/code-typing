@@ -30,9 +30,12 @@ export function LessonDetails({ source, t, onDelete, onToggle }) {
   const id = `details-${source.id}`;
   return (
     <>
-      <IconButton class="info" popovertarget={id} label={t('Details: {title}', { title })}>
-        ⓘ
-      </IconButton>
+      <IconButton
+        class="info"
+        icon="info"
+        popovertarget={id}
+        label={t('Details: {title}', { title })}
+      />
       <div id={id} class="anchored-panel lesson-details" popover="auto" onToggle={onToggle}>
         <strong>{title}</strong>
         <p>{detail}</p>

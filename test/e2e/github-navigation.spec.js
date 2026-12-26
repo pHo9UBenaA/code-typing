@@ -78,12 +78,21 @@ test('opening the origin browses again; selecting files preserves the folder', a
     const fileColumn = await rootFile.locator(column).boundingBox();
     expect(directoryColumn.x).toBeCloseTo(fileColumn.x, 1);
   }
+  const checkbox = await rootFile.getByRole('checkbox').boundingBox();
+  async function expectCenteredDisclosure() {
+    const triangle = await folder.locator('svg path').boundingBox();
+    const row = await folder.boundingBox();
+    expect(triangle.x + triangle.width / 2).toBeCloseTo(checkbox.x + checkbox.width / 2, 0);
+    expect(triangle.y + triangle.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
+  }
+  await expectCenteredDisclosure();
   const icon = folder.locator('.tree-icon');
   const closed = await icon.evaluate((el) => getComputedStyle(el).maskImage);
   expect(closed).not.toBe('none');
   const nextCommit = '4'.repeat(40);
   advanceTip(nextCommit);
   await folder.click();
+  await expectCenteredDisclosure();
   await entries.getByLabel(names[0]).check();
   await folder.click();
   await expect(entries.getByRole('checkbox')).toHaveCount(1);
