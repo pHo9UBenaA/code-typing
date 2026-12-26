@@ -213,9 +213,13 @@ it('refuses unrecognized operations and non-result deletion IDs', () => {
       'Unknown Drive change'
     );
   }
-  expect(() => applyDriveChange('A', history, { permissionId: 'A', type: 'overwrite' })).toThrow(
-    'Unknown Drive change'
-  );
+  const unknownOperation = {
+    permissionId: 'A',
+    type: 'overwrite',
+    ids: [first],
+    results: [metrics(second)],
+  };
+  expect(() => applyDriveChange('A', history, unknownOperation)).toThrow('Unknown Drive change');
   expect(() =>
     prepareDriveDeletion(accountA, { ...history, results: [metrics('local filename')] })
   ).toThrow('result ID');
@@ -224,8 +228,7 @@ it('refuses unrecognized operations and non-result deletion IDs', () => {
 it('never serializes arbitrary extra fields, even when keys are added to the local schema', () => {
   fc.assert(
     fc.property(fc.dictionary(fc.string(), fc.jsonValue()), (extra) => {
-      delete extra.permalink;
-      const record = { ...extra, ...metrics(first) };
+      const record = { ...extra, ...metrics(first), permalink: undefined };
       expect(prepareDriveUpload(accountA, [record]).change.results).toEqual([metrics(first)]);
     })
   );
